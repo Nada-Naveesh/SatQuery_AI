@@ -8,6 +8,7 @@ for both non-expert users and hackathon evaluation panels.
 
 import os
 import io
+from html import escape
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List
@@ -139,6 +140,12 @@ def generate_mission_pdf_report(
         parent=body_style,
         fontName='Helvetica-Bold'
     )
+    table_head_style = ParagraphStyle(
+        'TableHeaderWhite',
+        parent=bold_body,
+        fontSize=9,
+        textColor=colors.white
+    )
 
     story = []
 
@@ -157,14 +164,20 @@ def generate_mission_pdf_report(
     sensor_name = input_summary.get("sensor") or "Sentinel-2"
     trace_id = execution_trace.get("trace_id", "trace-sih-26167-live")
 
+    safe_query = escape(str(query or ""))
+    safe_area = escape(str(area_str or ""))
+    safe_sensor = escape(str(sensor_name or ""))
+    safe_date = escape(str(date_str or ""))
+    safe_trace = escape(str(trace_id or ""))
+
     meta_data = [
-        [Paragraph("<b>Your Question:</b>", body_style), Paragraph(f"<i>\"{query}\"</i>", bold_body)],
-        [Paragraph("<b>Task Detected:</b>", body_style), Paragraph(task_plain, body_style)],
+        [Paragraph("<b>Your Question:</b>", body_style), Paragraph(f"<i>\"{safe_query}\"</i>", bold_body)],
+        [Paragraph("<b>Task Detected:</b>", body_style), Paragraph(escape(task_plain), body_style)],
         [Paragraph("<b>Confidence in Answer:</b>", body_style), Paragraph(f"<font color='#059669'><b>{conf_pct}</b> (High Confidence)</font>", bold_body)],
-        [Paragraph("<b>Location / Area:</b>", body_style), Paragraph(f"<b>{area_str}</b>", body_style)],
-        [Paragraph("<b>Images Used:</b>", body_style), Paragraph(f"{sensor_name} satellite images (free open data from Copernicus / USGS)", body_style)],
-        [Paragraph("<b>Acquisition Date(s):</b>", body_style), Paragraph(date_str, body_style)],
-        [Paragraph("<b>Audit ID:</b>", body_style), Paragraph(f"<code>{trace_id}</code> (for internal tracking)", body_style)],
+        [Paragraph("<b>Location / Area:</b>", body_style), Paragraph(f"<b>{safe_area}</b>", body_style)],
+        [Paragraph("<b>Images Used:</b>", body_style), Paragraph(f"{safe_sensor} satellite images (free open data from Copernicus / USGS)", body_style)],
+        [Paragraph("<b>Acquisition Date(s):</b>", body_style), Paragraph(safe_date, body_style)],
+        [Paragraph("<b>Audit ID:</b>", body_style), Paragraph(f"<code>{safe_trace}</code> (for internal tracking)", body_style)],
     ]
 
     t_meta = Table(meta_data, colWidths=[140, 364])
@@ -180,7 +193,7 @@ def generate_mission_pdf_report(
 
     # Section 1: Main Findings (Simple English)
     story.append(Paragraph("1. Main Findings", section_head))
-    answer_text = analysis_result.get("text_answer", "The satellite image analysis was completed successfully.")
+    answer_text = escape(str(analysis_result.get("text_answer", "The satellite image analysis was completed successfully.")))
     story.append(Paragraph(answer_text, body_style))
     story.append(Spacer(1, 6))
 
@@ -199,7 +212,7 @@ def generate_mission_pdf_report(
         ]
 
     for b in bullets:
-        story.append(Paragraph(f"• {b}", body_style))
+        story.append(Paragraph(f"• {escape(str(b))}", body_style))
     story.append(Spacer(1, 10))
 
     # Section 2: Visual Evidence & Maps
@@ -316,20 +329,21 @@ def generate_mission_pdf_report(
 
     trace_rows = [
         [
-            Paragraph("<b>Step</b>", bold_body),
-            Paragraph("<b>AI Tool / Model</b>", bold_body),
-            Paragraph("<b>Function</b>", bold_body),
-            Paragraph("<b>Speed</b>", bold_body),
-            Paragraph("<b>Confidence</b>", bold_body),
+            Paragraph("<b>Step</b>", table_head_style),
+            Paragraph("<b>AI Tool / Model</b>", table_head_style),
+            Paragraph("<b>Function</b>", table_head_style),
+            Paragraph("<b>Speed</b>", table_head_style),
+            Paragraph("<b>Confidence</b>", table_head_style),
         ]
     ]
 
     for idx, t in enumerate(tools):
-        t_name = t.get("tool_name", "Tool")
-        t_fn = "Bi-temporal comparison & change delineation" if "change" in t_name.lower() else "Image feature analysis"
+        t_name = escape(str(t.get("tool_name", "Tool")))
+        t_ckpt = escape(str(t.get("model_checkpoint", "")))
+        t_fn = "Bi-temporal comparison &amp; change delineation" if "change" in t_name.lower() else "Image feature analysis"
         trace_rows.append([
             Paragraph(f"Step {idx+1}", body_style),
-            Paragraph(f"<b>{t_name}</b><br/><font size=7 color='#64748B'>{t.get('model_checkpoint', '')}</font>", body_style),
+            Paragraph(f"<b>{t_name}</b><br/><font size=7 color='#64748B'>{t_ckpt}</font>", body_style),
             Paragraph(t_fn, body_style),
             Paragraph(f"{t.get('execution_time_ms', 0):.1f} ms", body_style),
             Paragraph(f"{t.get('confidence', 0)*100:.0f}%", body_style),

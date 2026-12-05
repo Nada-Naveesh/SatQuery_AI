@@ -451,6 +451,12 @@ AOI_REGISTRY = {
         "center": {"lat": 17.69, "lon": 83.22},
         "bbox": [17.62, 83.15, 17.75, 83.32]
     },
+    "vijag": {
+        "aoi": "visakhapatnam",
+        "display_name": "Visakhapatnam Port & Smart City, Andhra Pradesh, India",
+        "center": {"lat": 17.69, "lon": 83.22},
+        "bbox": [17.62, 83.15, 17.75, 83.32]
+    },
     "tirupati": {
         "aoi": "tirupati",
         "display_name": "Tirupati & Seshachalam Foothills, Andhra Pradesh, India",

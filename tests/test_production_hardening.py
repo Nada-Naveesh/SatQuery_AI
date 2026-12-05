@@ -236,9 +236,26 @@ def test_detected_regions_and_report_tool():
 
     report_res = ReportGeneratorTool().run(
         images=[t1, t2],
-        query="Generate mission dossier",
+        query="Generate mission dossier & verify <urban> changes",
         parameters={"trace_id": f"trace-rpt-{uuid.uuid4().hex[:6]}", "detected_task": "change_detection"},
     )
     assert report_res.parameters.get("pdf_size_bytes", 0) > 500
     assert report_res.metric_summary.get("is_compiled") == 1.0
     assert "download_url" in report_res.parameters
+
+
+def test_place_aliases_and_no_typo_fallback_to_vijayawada():
+    for alias in ("vijag", "vizag", "Visakhapatnam"):
+        resp = client.get(f"/api/aoi/search?q={alias}")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["aoi"] == "visakhapatnam"
+        assert abs(data["center"]["lat"] - 17.69) < 0.05
+        assert abs(data["center"]["lon"] - 83.22) < 0.05
+
+        scenes_resp = client.get(f"/api/copernicus/scenes?aoi_name={alias}&limit=2")
+        assert scenes_resp.status_code == 200
+        scenes_json = scenes_resp.json()
+        assert abs(scenes_json["latitude"] - 17.69) < 0.05
+        assert abs(scenes_json["longitude"] - 83.22) < 0.05
+

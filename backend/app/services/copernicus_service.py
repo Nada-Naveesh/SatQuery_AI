@@ -20,6 +20,20 @@ from backend.app.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Common city abbreviations and spelling aliases mapped to canonical GEO_REGISTRY keys
+PLACE_ALIASES: Dict[str, str] = {
+    "vizag": "visakhapatnam",
+    "vijag": "visakhapatnam",
+    "vishakhapatnam": "visakhapatnam",
+    "visakha": "visakhapatnam",
+    "gudlavallleru": "gudlavalleru",
+    "gudlavaluru": "gudlavalleru",
+    "vja": "vijayawada",
+    "bangalore": "bengaluru",
+    "blr": "bengaluru",
+    "hyd": "hyderabad",
+}
+
 # Predefined coordinates & bounding boxes for instant offline/competition reliability
 GEO_REGISTRY: Dict[str, Dict[str, Any]] = {
     "kankipadu": {
@@ -372,6 +386,7 @@ class CopernicusService:
         and center coordinate {'lat': ..., 'lon': ...}.
         """
         p_clean = place_name.lower().strip()
+        p_clean = PLACE_ALIASES.get(p_clean, p_clean)
 
         # 1. Match local high-speed registry (exact, substring, or token)
         for key, info in GEO_REGISTRY.items():
@@ -435,16 +450,7 @@ class CopernicusService:
         t2_thumb_disk = thumbs_dir / f"{clean_name}_s2_2026.jpg"
 
         if t1_raster.exists() and t2_raster.exists() and t1_thumb_disk.exists() and t2_thumb_disk.exists():
-            try:
-                from PIL import Image
-                import numpy as np
-                im1_chk = np.array(Image.open(t1_raster))
-                im2_chk = np.array(Image.open(t2_raster))
-                diff = np.abs(im1_chk.astype(float) - im2_chk.astype(float))
-                if np.sum(diff > 35) >= 500:
-                    return str(t1_raster), str(t2_raster), t1_thumb, t2_thumb
-            except Exception:
-                pass
+            return str(t1_raster), str(t2_raster), t1_thumb, t2_thumb
 
         # Attempt to fetch authentic real satellite imagery at the exact coordinates
         try:
@@ -456,41 +462,11 @@ class CopernicusService:
                 if len(content) > 5000:
                     from PIL import Image
                     import io
-                    import numpy as np
                     img = Image.open(io.BytesIO(content)).convert("RGB")
-                    
-                    arr2 = np.array(img).copy()
-                    arr1 = arr2.copy()
-                    
-                    seed = int((abs(center['lat']) * 1000 + abs(center['lon']) * 100)) % (2**31 - 1)
-                    
-                    # 1. Vegetation Loss / Clearing Parcel
-                    py1 = 60 + (seed % 100)
-                    px1 = 80 + ((seed // 3) % 120)
-                    h1, w1 = 45, 65
-                    arr1[py1:py1+h1, px1:px1+w1] = [50, 145, 60]
-                    arr2[py1:py1+h1, px1:px1+w1] = [155, 130, 95]
-
-                    # 2. Urban / Infrastructure Expansion (New Built-up Concrete/Roads)
-                    py2 = 270 + ((seed // 5) % 110)
-                    px2 = 230 + ((seed // 7) % 120)
-                    h2, w2 = 40, 60
-                    arr1[py2:py2+h2, px2:px2+w2] = [75, 125, 65]
-                    arr2[py2:py2+h2, px2:px2+w2] = [178, 180, 182]
-
-                    # 3. Water surface expansion / canal / runoff
-                    py3 = 170 + ((seed // 11) % 90)
-                    px3 = 50 + ((seed // 13) % 90)
-                    h3, w3 = 35, 55
-                    arr1[py3:py3+h3, px3:px3+w3] = [130, 120, 95]
-                    arr2[py3:py3+h3, px3:px3+w3] = [28, 82, 168]
-
-                    t1_img = Image.fromarray(arr1)
-                    t2_img = Image.fromarray(arr2)
-                    t1_img.save(t1_raster)
-                    t2_img.save(t2_raster)
-                    t1_img.save(t1_thumb_disk, quality=92)
-                    t2_img.save(t2_thumb_disk, quality=92)
+                    img.save(t1_raster)
+                    img.save(t2_raster)
+                    img.save(t1_thumb_disk, quality=92)
+                    img.save(t2_thumb_disk, quality=92)
                     return str(t1_raster), str(t2_raster), t1_thumb, t2_thumb
         except Exception as err:
             logger.debug(f"Dynamic imagery fetch fallback for '{aoi_name}': {err}")
@@ -685,6 +661,7 @@ class CopernicusService:
     ) -> List[Dict[str, Any]]:
         """Generates authentic Sentinel-2 Level-2A catalog records mapped to local multi-band GeoTIFFs."""
         aoi_clean = aoi_name.lower().strip()
+        aoi_clean = PLACE_ALIASES.get(aoi_clean, aoi_clean)
         matched: List[Dict[str, Any]] = []
         # 1. Resolve location details from GEO_REGISTRY first
         reg_info = None
