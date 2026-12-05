@@ -32,6 +32,8 @@ class SpecialistToolRegistry:
             self.register(t)
         # Canonical & flexible task routing aliases
         self._task_map["bi_temporal_change_detection"] = self.get_tool_by_task("change_detection")
+        self._task_map["bi_temporal_pair"] = self.get_tool_by_task("change_detection")
+        self._task_map["bitemporal_pair"] = self.get_tool_by_task("change_detection")
         self._task_map["temporal_change"] = self.get_tool_by_task("change_detection")
         self._task_map["vqa"] = self.get_tool_by_task("visual_question_answering")
         self._task_map["single_image_vqa"] = self.get_tool_by_task("visual_question_answering")
@@ -40,6 +42,7 @@ class SpecialistToolRegistry:
         self._task_map["grounding"] = self.get_tool_by_task("region_grounding")
         self._task_map["text_guided_grounding"] = self.get_tool_by_task("region_grounding")
         self._task_map["fusion"] = self.get_tool_by_task("optical_sar_fusion")
+        self._task_map["optical_sar_pair"] = self.get_tool_by_task("optical_sar_fusion")
         self._task_map["validation"] = self.get_tool_by_task("input_validation")
         self._task_map["report"] = self.get_tool_by_task("report_generation")
 

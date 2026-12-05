@@ -193,9 +193,22 @@ class AgenticController:
             tool = self.registry.get_tool_by_task("visual_question_answering")
             task_type = "visual_question_answering"
             reasoning += " (Fallback tool invoked as requested task tool was unavailable)"
+        else:
+            task_type = tool.task_type
 
         # 3. Execute Specialist Model Tool
-        tool_result: ToolResult = tool.run(images=images, query=query, parameters=parameters)
+        merged_params = dict(parameters or {})
+        for k in ("area", "crs", "date1", "date2", "date_t1", "date_t2", "resolution_m", "is_georeferenced", "location_name"):
+            if k in meta and k not in merged_params:
+                merged_params[k] = meta[k]
+        if "area" in meta and "location_name" not in merged_params:
+            merged_params["location_name"] = meta["area"]
+        if len(image_names) >= 1 and "filename1" not in merged_params:
+            merged_params["filename1"] = image_names[0]
+        if len(image_names) >= 2 and "filename2" not in merged_params:
+            merged_params["filename2"] = image_names[1]
+
+        tool_result: ToolResult = tool.run(images=images, query=query, parameters=merged_params)
         total_elapsed_ms = (time.perf_counter() - total_start_t) * 1000.0
 
         executed_records.append(ToolExecutionRecord(
@@ -209,12 +222,18 @@ class AgenticController:
 
         h, w = images[0].shape[:2]
         meta = scenario_meta or {}
+        res_val = meta.get("resolution_m", 10.0)
+        if not res_val and isinstance(meta.get("resolution"), str):
+            try:
+                res_val = float(str(meta["resolution"]).split()[0])
+            except Exception:
+                res_val = 10.0
         input_summary = InputSummary(
             image_count=image_count,
             modalities=modalities,
             dimensions=[w, h, images[0].shape[2] if images[0].ndim == 3 else 1],
             crs=meta.get("crs", "EPSG:4326"),
-            resolution_m=10.0,
+            resolution_m=float(res_val),
             sensor=meta.get("sensor", "Operational Remote Sensing Sensor"),
             area=meta.get("area", "Earth Observation Scene"),
             acquisition_date=meta.get("date", "Standard Acquisition"),

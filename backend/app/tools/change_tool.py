@@ -49,8 +49,12 @@ class BiTemporalChangeTool(BaseSpecialistTool):
         q = (query or "").lower().strip()
 
         # 1. Load standardized raster scenes
-        scene1 = load_raster_scene(img1, filename=params.get("filename1", "t1.tif"))
-        scene2 = load_raster_scene(img2, filename=params.get("filename2", "t2.tif"))
+        gsd_m = float(params.get("resolution_m") or 10.0)
+        crs_str = str(params.get("crs") or "EPSG:4326")
+        is_georef = bool(params.get("is_georeferenced", True))
+
+        scene1 = load_raster_scene(img1, filename=params.get("filename1", "t1.tif"), resolution_m=gsd_m, crs=crs_str)
+        scene2 = load_raster_scene(img2, filename=params.get("filename2", "t2.tif"), resolution_m=gsd_m, crs=crs_str)
 
         # 2. Align spatial grid
         aligned = align_scenes(scene1, scene2)
@@ -78,7 +82,7 @@ class BiTemporalChangeTool(BaseSpecialistTool):
 
         stats = compute_change_statistics(
             change_result,
-            resolution_m=aligned.scene2.resolution_m or 10.0,
+            resolution_m=aligned.scene2.resolution_m or gsd_m,
             registration_quality=aligned.registration_quality,
             overlap_percentage=aligned.overlap_percentage,
             date_labels=(date1, date2),
@@ -149,6 +153,46 @@ class BiTemporalChangeTool(BaseSpecialistTool):
             f"Data Quality: {stats.quality['valid_pixel_percentage']}% clear optical pixels ({stats.confidence_label}, {stats.confidence_score*100:.1f}% score)."
         ]
 
+        # Extract actual connected bounding regions from change masks for Leaflet visualization
+        detected_regions = []
+        try:
+            from scipy import ndimage
+            ch_h, ch_w = change_result.classified_mask.shape
+            ha_per_px = ((aligned.scene2.resolution_m or gsd_m) ** 2) / 10000.0
+            cat_specs = [
+                ("water", change_result.water_increase_mask, "Water Expansion"),
+                ("builtup", change_result.builtup_mask, "New Built-up Infrastructure"),
+                ("veg", change_result.veg_decrease_mask, "Vegetation Canopy Loss"),
+            ]
+            for cat_key, cat_mask, cat_label in cat_specs:
+                if not np.any(cat_mask):
+                    continue
+                labeled_m, _ = ndimage.label(cat_mask)
+                objs = ndimage.find_objects(labeled_m)
+                region_candidates = []
+                for cid, loc in enumerate(objs, start=1):
+                    if loc is None:
+                        continue
+                    sy, sx = loc
+                    px_cnt = int(np.sum(labeled_m[sy, sx] == cid))
+                    if px_cnt < 12:
+                        continue
+                    region_candidates.append((px_cnt, sy, sx))
+                region_candidates.sort(key=lambda x: x[0], reverse=True)
+                for px_cnt, sy, sx in region_candidates[:3]:
+                    detected_regions.append({
+                        "category": cat_key,
+                        "label": cat_label,
+                        "ymin_norm": round(sy.start / max(1, ch_h), 4),
+                        "xmin_norm": round(sx.start / max(1, ch_w), 4),
+                        "ymax_norm": round(sy.stop / max(1, ch_h), 4),
+                        "xmax_norm": round(sx.stop / max(1, ch_w), 4),
+                        "area_ha": round(px_cnt * ha_per_px, 2),
+                        "confidence": round(stats.confidence_score * 100.0, 1)
+                    })
+        except Exception:
+            detected_regions = []
+
         metric_summary = {
             "pixel_count": int(np.sum(change_result.classified_mask != 0)),
             "area_hectares": stats.changed_area_ha,
@@ -170,9 +214,11 @@ class BiTemporalChangeTool(BaseSpecialistTool):
             "water_increase_ha": water_inc_ha,
             "water_hectares": water_inc_ha,
             "water_decrease_hectares": water_dec_ha,
+            "is_georeferenced": is_georef,
             "quality": stats.quality,
             "confidence_score": stats.confidence_score,
             "confidence_label": stats.confidence_label,
+            "detected_regions": detected_regions,
             "rgba_overlay_b64": rendered.rgba_base64,
             "overlay_base64": rendered.rgba_base64 or rendered.overlay_base64,
             "blended_overlay_base64": rendered.overlay_base64,

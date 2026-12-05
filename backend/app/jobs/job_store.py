@@ -1,12 +1,15 @@
 """
 SatQuery AI - Analysis Job Store
-Thread-safe in-memory store for tracking asynchronous analysis execution state and progress.
+Thread-safe in-memory + SQLite store for tracking asynchronous analysis execution state and progress.
 """
 
 import time
 import uuid
 import threading
 from dataclasses import dataclass, field, asdict
+from typing import Optional, Dict, Any
+
+from backend.app.services.db_service import db_service
 
 
 @dataclass
@@ -39,6 +42,19 @@ class JobStore:
         self._lock = threading.Lock()
         self._max_jobs = max_jobs
 
+    def _sync_to_db(self, job: AnalysisJob) -> None:
+        db_service.upsert_job(
+            job_id=job.job_id,
+            status=job.status,
+            stage=job.stage,
+            progress_pct=job.progress_pct,
+            message=job.message,
+            error=job.error,
+            result=job.result,
+            created_at=job.created_at,
+            updated_at=job.updated_at,
+        )
+
     def create_job(
         self,
         job_id: Optional[str] = None,
@@ -56,6 +72,7 @@ class JobStore:
             )
             self._jobs[jid] = job
             self._prune_old_jobs()
+            self._sync_to_db(job)
             return job
 
     def update_stage(self, job_id: str, stage: str, progress_pct: int, message: str):
@@ -67,6 +84,7 @@ class JobStore:
                 job.progress_pct = progress_pct
                 job.message = message
                 job.updated_at = time.time()
+                self._sync_to_db(job)
 
     def complete_job(
         self,
@@ -86,6 +104,7 @@ class JobStore:
                 job.overlay_bytes = overlay_bytes
                 job.report_bytes = report_bytes
                 job.updated_at = time.time()
+                self._sync_to_db(job)
 
     def fail_job(self, job_id: str, error_message: str):
         with self._lock:
@@ -96,10 +115,29 @@ class JobStore:
                 job.message = error_message
                 job.error = error_message
                 job.updated_at = time.time()
+                self._sync_to_db(job)
 
     def get_job(self, job_id: str) -> Optional[AnalysisJob]:
         with self._lock:
-            return self._jobs.get(job_id)
+            job = self._jobs.get(job_id)
+            if job is not None:
+                return job
+
+        # Fallback to SQLite if server restarted
+        persisted = db_service.get_job(job_id)
+        if persisted:
+            return AnalysisJob(
+                job_id=persisted["job_id"],
+                status=persisted["status"],
+                stage=persisted["stage"],
+                progress_pct=persisted["progress_pct"],
+                message=persisted["message"] or "",
+                error=persisted["error"],
+                result=persisted["result"],
+                created_at=persisted["created_at"],
+                updated_at=persisted["updated_at"],
+            )
+        return None
 
     def _prune_old_jobs(self):
         # Keeps store within max_jobs bounds

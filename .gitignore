@@ -71,5 +71,10 @@ outputs/*
 # Copernicus live API cache
 data/copernicus_cache/
 
+# SQLite runtime database & WAL files
+*.db
+*.db-wal
+*.db-shm
+
 # Scratch directory
 scratch/

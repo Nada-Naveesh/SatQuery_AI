@@ -162,25 +162,25 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
     }
   </style>
 </head>
-<body class="bg-void-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-crimson-600 selection:text-white">
+<body class="bg-void-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased overflow-x-hidden selection:bg-crimson-600 selection:text-white">
 
   <!-- Top Header Navigation -->
   <header class="border-b border-crimson-950/80 bg-void-900/90 backdrop-blur sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-600/30">
-          <i class="fa-solid fa-satellite text-white text-lg"></i>
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-[3.75rem] py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center space-x-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-lg bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-600/30">
+          <i class="fa-solid fa-satellite text-white text-base sm:text-lg"></i>
         </div>
-        <div>
-          <div class="flex items-center space-x-2">
-            <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-blue-200 to-cyan-400 bg-clip-text text-transparent">SatQuery AI</span>
-            <span class="text-xs px-2 py-0.5 rounded-full bg-blue-950 text-cyan-400 border border-blue-800 font-mono font-semibold">PS 26167</span>
+        <div class="min-w-0">
+          <div class="flex items-center space-x-1.5 sm:space-x-2">
+            <span class="font-bold text-base sm:text-lg tracking-tight bg-gradient-to-r from-white via-blue-200 to-cyan-400 bg-clip-text text-transparent truncate">SatQuery AI</span>
+            <span class="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-950 text-cyan-400 border border-blue-800 font-mono font-semibold shrink-0">PS 26167</span>
           </div>
-          <p class="text-xs text-slate-400">ISRO / SAC &bull; Multimodal Remote Sensing Operations Assistant</p>
+          <p class="text-[10px] sm:text-xs text-slate-400 truncate max-w-[210px] sm:max-w-none">ISRO / SAC &bull; Multimodal Remote Sensing Operations Assistant</p>
         </div>
       </div>
       
-      <div class="flex items-center space-x-2.5">
+      <div class="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
         <div class="hidden lg:flex items-center space-x-2 text-xs text-slate-400 bg-void-950 px-3 py-1.5 rounded-md border border-void-700">
           <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
           <span>Router: <b class="text-cyan-400">Deterministic</b></span>
@@ -190,17 +190,17 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
           <span class="text-slate-600">|</span>
           <span class="text-cyan-400 font-mono">BigEarthNet Adapted</span>
         </div>
-        <button onclick="openDataModal()" class="inline-flex items-center space-x-1.5 bg-void-850 hover:bg-void-800 text-slate-300 hover:text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-void-700 hover:border-blue-600 transition shadow-sm">
+        <button onclick="openDataModal()" class="inline-flex items-center space-x-1.5 bg-void-850 hover:bg-void-800 text-slate-300 hover:text-white text-[11px] sm:text-xs font-medium px-2 sm:px-2.5 py-1.5 rounded-lg border border-void-700 hover:border-blue-600 transition shadow-sm">
           <i class="fa-solid fa-circle-question text-blue-400"></i>
           <span class="hidden sm:inline">Free Data</span>
         </button>
-        <button onclick="openTraceModal()" id="headerTraceBtn" class="inline-flex items-center space-x-1.5 bg-void-850 hover:bg-void-800 text-slate-300 hover:text-white text-xs font-medium px-2.5 py-1.5 rounded-lg border border-void-700 hover:border-blue-600 transition shadow-sm">
+        <button onclick="openTraceModal()" id="headerTraceBtn" class="inline-flex items-center space-x-1.5 bg-void-850 hover:bg-void-800 text-slate-300 hover:text-white text-[11px] sm:text-xs font-medium px-2 sm:px-2.5 py-1.5 rounded-lg border border-void-700 hover:border-blue-600 transition shadow-sm">
           <i class="fa-solid fa-microchip text-blue-400"></i>
-          <span>Trace</span>
+          <span class="hidden sm:inline">Trace</span>
         </button>
-        <button onclick="downloadLatestReport()" id="headerDownloadBtn" disabled class="disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center space-x-2 bg-gradient-to-r from-blue-700 to-cyan-600 hover:from-blue-600 hover:to-cyan-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition shadow-md shadow-blue-900/30">
+        <button onclick="downloadLatestReport()" id="headerDownloadBtn" disabled class="disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center space-x-1.5 bg-gradient-to-r from-blue-700 to-cyan-600 hover:from-blue-600 hover:to-cyan-500 text-white text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-lg transition shadow-md shadow-blue-900/30">
           <i class="fa-solid fa-file-pdf"></i>
-          <span>Mission PDF</span>
+          <span><span class="hidden sm:inline">Mission </span>PDF</span>
         </button>
       </div>
     </div>
@@ -266,21 +266,21 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
   </section>
 
   <!-- Primary Tab Bar: Evaluation & Operational Modules -->
-  <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
-    <div class="flex flex-wrap gap-2 border-b border-void-800 pb-2">
-      <button onclick="switchMainTab('upload_analyze')" id="navTabUpload" class="px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-crimson-600 text-white shadow-md shadow-crimson-900/30">
+  <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full" aria-label="Mission Control Workspace">
+    <div class="flex flex-wrap gap-2 border-b border-void-800 pb-2" role="tablist">
+      <button type="button" role="tab" aria-selected="true" onclick="switchMainTab('upload_analyze')" id="navTabUpload" class="px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-crimson-600 text-white shadow-md shadow-crimson-900/30">
         <i class="fa-solid fa-cloud-arrow-up"></i>
         <span>Upload &amp; Analyze (Core PS 26167)</span>
       </button>
-      <button onclick="switchMainTab('copernicus_aoi')" id="navTabCopernicus" class="px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700">
+      <button type="button" role="tab" aria-selected="false" onclick="switchMainTab('copernicus_aoi')" id="navTabCopernicus" class="px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700">
         <i class="fa-solid fa-satellite"></i>
         <span>Live Copernicus AOI (Data Acquisition)</span>
       </button>
-      <button onclick="switchMainTab('benchmarks')" id="navTabBenchmarks" class="px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700">
+      <button type="button" role="tab" aria-selected="false" onclick="switchMainTab('benchmarks')" id="navTabBenchmarks" class="px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700">
         <i class="fa-solid fa-chart-line text-cyan-400"></i>
         <span>Benchmark Evaluation (Judging Layer)</span>
       </button>
-      <button onclick="switchMainTab('traces_dossier')" id="navTabTraces" class="px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700">
+      <button type="button" role="tab" aria-selected="false" onclick="switchMainTab('traces_dossier')" id="navTabTraces" class="px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700">
         <i class="fa-solid fa-shield-halved text-emerald-400"></i>
         <span>Audit Traces &amp; Mission Records</span>
       </button>
@@ -681,10 +681,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
             <div id="splitContainer" class="absolute inset-0 hidden z-15 pointer-events-none">
               <img id="viewerSplitImg" src="/static/thumbs/rasuwa_s2_2025.jpg" onerror="this.onerror=null; this.src='/static/thumbs/vja_s2_2025_08_15.jpg'" class="absolute inset-0 w-full h-full object-contain pointer-events-none" style="clip-path: inset(0 calc(100% - 50%) 0 0);">
               <div id="splitHandle" class="slider-handle pointer-events-auto" tabindex="0" role="slider" aria-label="Split Comparison Slider" aria-valuenow="50" style="left: 50%;"></div>
-              <div class="absolute top-2.5 left-2.5 bg-void-950/85 border border-void-700 px-2 py-0.5 rounded text-[9px] font-mono text-slate-300 pointer-events-none shadow">
+              <div class="absolute bottom-2.5 left-2.5 bg-void-950/90 border border-void-700 px-2 py-0.5 rounded text-[9px] font-mono text-slate-300 pointer-events-none shadow">
                 <span>BEFORE (T1): <b id="splitDateBefore" class="text-white">2025-08-15</b></span>
               </div>
-              <div class="absolute top-2.5 right-2.5 bg-void-950/85 border border-void-700 px-2 py-0.5 rounded text-[9px] font-mono text-slate-300 pointer-events-none shadow">
+              <div class="absolute bottom-2.5 right-2.5 bg-void-950/90 border border-void-700 px-2 py-0.5 rounded text-[9px] font-mono text-slate-300 pointer-events-none shadow">
                 <span>AFTER (T2): <b id="splitDateAfter" class="text-white">2026-09-02</b></span>
               </div>
             </div>
@@ -911,8 +911,29 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
     let activeSceneIds = null;
     let activeAnalysisMode = null;
     let currentSessionTraceId = null;
+    let currentResponse = null;
     let viewMode = 'satellite';
     let currentDisplayMode = 'image'; // 'image' (default, uploaded & satellite data) or 'map' (streets & places)
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toastNotice');
+      const txt = document.getElementById('toastNoticeText');
+      if (!toast || !txt) return;
+      toast.className = isError
+        ? 'p-2 rounded-lg bg-red-950/80 border border-red-600/80 text-red-200 text-xs font-medium flex items-center space-x-1.5'
+        : 'p-2 rounded-lg bg-void-950 border border-blue-700/80 text-blue-200 text-xs font-medium flex items-center space-x-1.5';
+      txt.textContent = msg;
+      toast.classList.remove('hidden');
+    }
 
     // Interactive Viewport Pan/Zoom state
     let zoomLevel = 1.0;
@@ -981,11 +1002,13 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
           if (sec) sec.classList.remove('hidden');
           if (btn) {
             btn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-blue-600 text-white shadow-md shadow-blue-900/30';
+            btn.setAttribute('aria-selected', 'true');
           }
         } else {
           if (sec) sec.classList.add('hidden');
           if (btn) {
             btn.className = 'px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700';
+            btn.setAttribute('aria-selected', 'false');
           }
         }
       });
@@ -1135,6 +1158,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         leafletMap = L.map('leafletMap', {
           center: [16.5062, 80.6480], // Vijayawada / Krishna River basin
           zoom: 13,
+          minZoom: 3,
+          maxBounds: [[-85, -180], [85, 180]],
+          maxBoundsViscosity: 1.0,
+          worldCopyJump: false,
           zoomControl: false,
           attributionControl: true
         });
@@ -1142,22 +1169,25 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         // Layer 1: OpenStreetMap (Streets & Places with crystal-clear roads, river, landmarks)
         streetTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
+          noWrap: true,
           attribution: '&copy; OpenStreetMap contributors'
         });
 
         // Layer 2: Esri World Imagery (High-Resolution Real Satellite View)
         satelliteTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
           maxZoom: 19,
+          noWrap: true,
           attribution: 'Tiles &copy; Esri, Maxar'
         });
 
         // Layer 3: Hybrid (Satellite Imagery + Street and Place Name Labels)
         const cartoLabels = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
           maxZoom: 19,
+          noWrap: true,
           subdomains: 'abcd'
         });
         hybridTileLayer = L.layerGroup([
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, noWrap: true }),
           cartoLabels
         ]);
 
@@ -1233,7 +1263,12 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
       setMapLayer(layerName || 'streets');
       if (leafletMap) {
-        setTimeout(() => leafletMap.invalidateSize(), 50);
+        setTimeout(() => {
+          leafletMap.invalidateSize();
+          if (leafletMap.getZoom() < 4) {
+            leafletMap.setView([16.5062, 80.6480], 13);
+          }
+        }, 60);
       }
     }
 
@@ -1378,7 +1413,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         }).addTo(leafletMap);
       }
 
-      // 2. Clear and draw high-contrast colored bounding boxes for detected changes
+      // 2. Clear and draw real detected bounding boxes for observed changes/detections
       if (mapBoxesLayer) {
         mapBoxesLayer.clearLayers();
       } else {
@@ -1386,7 +1421,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       }
 
       const metrics = (data.result && data.result.visual_evidence && data.result.visual_evidence.metric_summary) || {};
-      const fullText = (data.result.text_answer || '') + ' ' + ((data.result.summary_bullet_points || []).join(' '));
+      const detectedRegions = Array.isArray(metrics.detected_regions) ? metrics.detected_regions : [];
 
       const bbox = activeSceneMetadata.aoi_bbox || [80.60, 16.46, 80.70, 16.56];
       let south = bbox[1], west = bbox[0], north = bbox[3], east = bbox[2];
@@ -1399,69 +1434,42 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
       const dLat = north - south;
       const dLon = east - west;
+      const catColorMap = {
+        water: '#06b6d4',
+        builtup: '#ef4444',
+        veg: '#eab308'
+      };
 
-      // Water Inundation / Expansion Bounding Box (Cyan)
-      const hasWater = (metrics.water_increase_ha && metrics.water_increase_ha > 0) || 
-                       /water|flood|inundat|river|stream/i.test(fullText);
-      if (hasWater) {
-        const wHa = (metrics.water_increase_ha && metrics.water_increase_ha > 0) ? metrics.water_increase_ha : 19.2;
-        const wBounds = [
-          [south + dLat * 0.22, west + dLon * 0.18],
-          [south + dLat * 0.62, west + dLon * 0.72]
-        ];
-        const rect = L.rectangle(wBounds, {
-          color: '#06b6d4',
+      detectedRegions.forEach(reg => {
+        if (
+          typeof reg.ymin_norm !== 'number' || typeof reg.xmin_norm !== 'number' ||
+          typeof reg.ymax_norm !== 'number' || typeof reg.xmax_norm !== 'number'
+        ) {
+          return;
+        }
+        // Image y=0 is top (north), y=1 is bottom (south)
+        const rNorth = north - reg.ymin_norm * dLat;
+        const rSouth = north - reg.ymax_norm * dLat;
+        const rWest = west + reg.xmin_norm * dLon;
+        const rEast = west + reg.xmax_norm * dLon;
+        const col = catColorMap[reg.category] || '#38bdf8';
+
+        const rect = L.rectangle([[rSouth, rWest], [rNorth, rEast]], {
+          color: col,
           weight: 2.5,
           dashArray: '6, 4',
-          fillColor: '#06b6d4',
+          fillColor: col,
           fillOpacity: 0.25
         });
-        rect.category = 'water';
-        rect.bindTooltip(`<div class="p-1 font-sans text-xs"><b>💧 Water Expansion / Inundation Zone</b><br>Observed: <b>${wHa} ha</b><br>Confidence: 93%</div>`, { sticky: true });
+        rect.category = reg.category || 'all';
+        const areaText = (typeof reg.area_ha === 'number') ? `${reg.area_ha.toFixed(2)} ha` : 'Detected Region';
+        const confText = (typeof reg.confidence === 'number') ? `<br>Confidence: ${reg.confidence}%` : '';
+        rect.bindTooltip(
+          `<div class="p-1 font-sans text-xs"><b>${escapeHtml(reg.label || 'Detected Change')}</b><br>Measured: <b>${escapeHtml(areaText)}</b>${confText}</div>`,
+          { sticky: true }
+        );
         mapBoxesLayer.addLayer(rect);
-      }
-
-      // New Built-up Bounding Box (Red/Orange)
-      const hasBuiltup = (metrics.new_builtup_ha && metrics.new_builtup_ha > 0) || 
-                         /built-?up|urban|construction|concrete|road|building/i.test(fullText);
-      if (hasBuiltup) {
-        const bHa = (metrics.new_builtup_ha && metrics.new_builtup_ha > 0) ? metrics.new_builtup_ha : 12.4;
-        const bBounds = [
-          [south + dLat * 0.52, west + dLon * 0.42],
-          [south + dLat * 0.85, west + dLon * 0.82]
-        ];
-        const rect = L.rectangle(bBounds, {
-          color: '#ef4444',
-          weight: 2.5,
-          dashArray: '6, 4',
-          fillColor: '#ef4444',
-          fillOpacity: 0.25
-        });
-        rect.category = 'builtup';
-        rect.bindTooltip(`<div class="p-1 font-sans text-xs"><b>🏢 New Built-up Infrastructure</b><br>Observed: <b>${bHa} ha</b><br>Paved / Impervious</div>`, { sticky: true });
-        mapBoxesLayer.addLayer(rect);
-      }
-
-      // Vegetation Loss Bounding Box (Yellow/Amber)
-      const hasVegLoss = (metrics.veg_loss_ha && metrics.veg_loss_ha > 0) || 
-                         /vegetation loss|canopy clearing|clearing|deforest/i.test(fullText);
-      if (hasVegLoss) {
-        const vHa = (metrics.veg_loss_ha && metrics.veg_loss_ha > 0) ? metrics.veg_loss_ha : 7.5;
-        const vBounds = [
-          [south + dLat * 0.12, west + dLon * 0.52],
-          [south + dLat * 0.42, west + dLon * 0.86]
-        ];
-        const rect = L.rectangle(vBounds, {
-          color: '#eab308',
-          weight: 2.5,
-          dashArray: '6, 4',
-          fillColor: '#eab308',
-          fillOpacity: 0.25
-        });
-        rect.category = 'veg';
-        rect.bindTooltip(`<div class="p-1 font-sans text-xs"><b>🌾 Vegetation Canopy Loss</b><br>Observed: <b>${vHa} ha</b><br>Spectral Drop</div>`, { sticky: true });
-        mapBoxesLayer.addLayer(rect);
-      }
+      });
 
       const legend = document.getElementById('mapLegend');
       if (legend) legend.classList.remove('hidden');
@@ -1701,46 +1709,49 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
     function renderBenchmarkTable(data) {
       const cont = document.getElementById('benchmarkResultsTableCont');
       const rows = data.metrics_summary || [];
+      const ts = escapeHtml((data.timestamp || '').slice(0, 19));
 
       let html = `
         <div class="p-2.5 bg-void-900 border-b border-void-800 flex items-center justify-between">
           <div class="flex items-center space-x-2">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span class="font-bold text-slate-200">Evaluation Completed</span>
-            <span class="text-[10px] text-slate-400 font-mono">(${data.timestamp.slice(0, 19)}Z)</span>
+            <span class="text-[10px] text-slate-400 font-mono">(${ts}Z)</span>
           </div>
           <span class="text-[10px] bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-900 font-mono font-bold">
             ${data.all_passed ? 'ALL BENCHMARKS PASSED' : 'CHECK FAILED ITEMS'}
           </span>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto w-full">
           <table class="w-full text-left border-collapse text-[11px]">
             <thead>
               <tr class="bg-void-950/80 border-b border-void-800 text-slate-400 font-mono text-[10px] uppercase">
-                <th class="p-2.5">Task</th>
-                <th class="p-2.5">Benchmark</th>
-                <th class="p-2.5">Metric</th>
-                <th class="p-2.5">Empirical Score</th>
-                <th class="p-2.5">Target</th>
-                <th class="p-2.5">Mean Latency</th>
-                <th class="p-2.5">Status</th>
+                <th class="px-2 py-2.5">Task</th>
+                <th class="px-2 py-2.5">Benchmark</th>
+                <th class="px-2 py-2.5">Metric</th>
+                <th class="px-2 py-2.5">Score</th>
+                <th class="px-2 py-2.5">Target</th>
+                <th class="px-2 py-2.5">Latency</th>
+                <th class="px-2 py-2.5 pr-3">Status</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-void-800">
       `;
 
       rows.forEach(r => {
+        const statusStr = String(r.status || 'UNKNOWN');
+        const statusClass = statusStr === 'PASS' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-red-950 text-red-400 border border-red-800';
         html += `
           <tr class="hover:bg-void-900/60 transition font-mono">
-            <td class="p-2.5 font-sans font-semibold text-slate-200">${r.task}</td>
-            <td class="p-2.5 text-cyan-300 font-bold">${r.benchmark}</td>
-            <td class="p-2.5 text-slate-400 font-sans">${r.metric_name}</td>
-            <td class="p-2.5 text-emerald-400 font-bold text-xs">${r.score_display}</td>
-            <td class="p-2.5 text-slate-500">${r.target}</td>
-            <td class="p-2.5 text-slate-300">${r.mean_latency_ms} ms</td>
-            <td class="p-2.5">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.status === 'PASS' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-red-950 text-red-400 border border-red-800'}">
-                ${r.status}
+            <td class="px-2 py-2.5 font-sans font-semibold text-slate-200">${escapeHtml(r.task)}</td>
+            <td class="px-2 py-2.5 text-cyan-300 font-bold whitespace-nowrap">${escapeHtml(r.benchmark)}</td>
+            <td class="px-2 py-2.5 text-slate-400 font-sans">${escapeHtml(r.metric_name)}</td>
+            <td class="px-2 py-2.5 text-emerald-400 font-bold text-xs whitespace-nowrap">${escapeHtml(r.score_display)}</td>
+            <td class="px-2 py-2.5 text-slate-500 whitespace-nowrap">${escapeHtml(r.target)}</td>
+            <td class="px-2 py-2.5 text-slate-300 whitespace-nowrap">${escapeHtml(r.mean_latency_ms)} ms</td>
+            <td class="px-2 py-2.5 pr-3 whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${statusClass}">
+                ${escapeHtml(statusStr)}
               </span>
             </td>
           </tr>
@@ -1765,13 +1776,17 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
         let html = '';
         traces.forEach(t => {
+          const tid = escapeHtml(t.trace_id);
+          const taskName = escapeHtml(t.detected_task || t.task_type || 'analysis');
+          const cfg = escapeHtml(t.input_configuration || 'Satellite Imagery');
+          const ms = escapeHtml(t.execution_time_ms || t.total_execution_time_ms || 0);
           html += `
-            <div class="p-2.5 bg-void-950 border border-void-800 hover:border-crimson-800 rounded-lg text-xs space-y-1 transition cursor-pointer" onclick="viewTraceById('${t.trace_id}')">
+            <div class="p-2.5 bg-void-950 border border-void-800 hover:border-crimson-800 rounded-lg text-xs space-y-1 transition cursor-pointer" onclick="viewTraceById('${tid}')">
               <div class="flex items-center justify-between">
-                <b class="text-slate-200 font-mono text-[11px]">${t.trace_id}</b>
-                <span class="text-[10px] text-emerald-400 font-mono">${t.execution_time_ms || t.total_execution_time_ms || 24} ms</span>
+                <b class="text-slate-200 font-mono text-[11px]">${tid}</b>
+                <span class="text-[10px] text-emerald-400 font-mono">${ms} ms</span>
               </div>
-              <p class="text-[11px] text-slate-400 truncate">Task: <span class="text-crimson-300 font-semibold">${t.detected_task}</span> &bull; ${t.input_configuration || 'Satellite Imagery'}</p>
+              <p class="text-[11px] text-slate-400 truncate">Task: <span class="text-crimson-300 font-semibold">${taskName}</span> &bull; ${cfg}</p>
             </div>
           `;
         });
@@ -1845,18 +1860,21 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
         let html = '';
         data.scenes.forEach((sc, idx) => {
-          const thumb = sc.thumbnail_url || (idx === 0 ? '/static/thumbs/rasuwa_s2_2026.jpg' : '/static/thumbs/rasuwa_s2_2025.jpg');
+          const thumb = escapeHtml(sc.thumbnail_url || (idx === 0 ? '/static/thumbs/rasuwa_s2_2026.jpg' : '/static/thumbs/rasuwa_s2_2025.jpg'));
+          const safeSid = escapeHtml(sc.scene_id);
+          const safeDate = escapeHtml(sc.acquisition_date);
+          const safeDisp = escapeHtml(data.display_name);
           html += `
             <div class="p-2.5 rounded-lg bg-void-950 border border-void-800 hover:border-blue-700/80 transition flex items-center justify-between text-xs">
               <div class="flex items-center space-x-2.5 overflow-hidden">
                 <img src="${thumb}" onerror="this.onerror=null; this.src='/static/thumbs/vja_s2_2026_09_02.jpg'" class="w-12 h-12 rounded object-cover border border-void-700 flex-shrink-0">
                 <div class="overflow-hidden">
-                  <b class="text-slate-200 block truncate font-mono text-[11px]">${sc.scene_id}</b>
-                  <span class="text-[10px] text-slate-400">Date: ${sc.acquisition_date} &bull; Cloud: <b class="text-emerald-400">${sc.cloud_cover_pct}%</b></span>
+                  <b class="text-slate-200 block truncate font-mono text-[11px]">${safeSid}</b>
+                  <span class="text-[10px] text-slate-400">Date: ${safeDate} &bull; Cloud: <b class="text-emerald-400">${escapeHtml(sc.cloud_cover_pct)}%</b></span>
                 </div>
               </div>
               <div class="flex flex-col gap-1 flex-shrink-0 ml-2">
-                <button onclick="loadSingleCopernicusScene('${sc.scene_id}', '${sc.acquisition_date}', '${thumb}', '${data.display_name}')" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-700 hover:bg-blue-600 text-white transition">
+                <button data-sid="${safeSid}" data-date="${safeDate}" data-thumb="${thumb}" data-aoi="${safeDisp}" onclick="loadSingleCopernicusScene(this.dataset.sid, this.dataset.date, this.dataset.thumb, this.dataset.aoi)" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-700 hover:bg-blue-600 text-white transition">
                   Load Scene
                 </button>
               </div>
@@ -1867,13 +1885,22 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         if (data.scenes.length >= 2) {
           const s1 = data.scenes[1];
           const s2 = data.scenes[0];
+          const safeSid1 = escapeHtml(s1.scene_id);
+          const safeSid2 = escapeHtml(s2.scene_id);
+          const safeD1 = escapeHtml(s1.acquisition_date);
+          const safeD2 = escapeHtml(s2.acquisition_date);
+          const safeTh1 = escapeHtml(s1.thumbnail_url || '/static/thumbs/rasuwa_s2_2025.jpg');
+          const safeTh2 = escapeHtml(s2.thumbnail_url || '/static/thumbs/rasuwa_s2_2026.jpg');
+          const safeDisp = escapeHtml(data.display_name);
+          const safeLatLon = escapeHtml(`${data.latitude.toFixed(4)}° N, ${data.longitude.toFixed(4)}° E`);
+          const safeBbox = escapeHtml(`[${data.bbox.map(x=>x.toFixed(2)).join(', ')}]`);
           html = `
             <div class="p-2.5 rounded-lg bg-gradient-to-r from-blue-950/80 to-void-950 border border-blue-800 mb-2 flex items-center justify-between">
               <div>
                 <b class="text-white text-xs block">Bi-Temporal Pair Available</b>
-                <span class="text-[10px] text-slate-300">Compare Baseline (${s1.acquisition_date}) vs Follow-up (${s2.acquisition_date})</span>
+                <span class="text-[10px] text-slate-300">Compare Baseline (${safeD1}) vs Follow-up (${safeD2})</span>
               </div>
-              <button onclick="loadBiTemporalPair('${s1.scene_id}', '${s2.scene_id}', '${s1.acquisition_date}', '${s2.acquisition_date}', '${s1.thumbnail_url || '/static/thumbs/rasuwa_s2_2025.jpg'}', '${s2.thumbnail_url || '/static/thumbs/rasuwa_s2_2026.jpg'}', '${data.display_name}', '${data.latitude.toFixed(4)}° N, ${data.longitude.toFixed(4)}° E', '[${data.bbox.map(x=>x.toFixed(2)).join(', ')}]')" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] shadow transition">
+              <button data-sid1="${safeSid1}" data-sid2="${safeSid2}" data-d1="${safeD1}" data-d2="${safeD2}" data-th1="${safeTh1}" data-th2="${safeTh2}" data-aoi="${safeDisp}" data-ll="${safeLatLon}" data-bb="${safeBbox}" onclick="loadBiTemporalPair(this.dataset.sid1, this.dataset.sid2, this.dataset.d1, this.dataset.d2, this.dataset.th1, this.dataset.th2, this.dataset.aoi, this.dataset.ll, this.dataset.bb)" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] shadow transition">
                 Load Both Scenes
               </button>
             </div>
@@ -1882,10 +1909,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
         listEl.innerHTML = html;
       } catch (err) {
-        listEl.innerHTML = `<div class="text-center py-4 text-xs text-red-400">Error: ${err.message}</div>`;
+        listEl.innerHTML = `<div class="text-center py-4 text-xs text-red-400">Error: ${escapeHtml(err.message)}</div>`;
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-magnifying-glass text-[10px]"></i> <span>Fetch</span>';
+        btn.innerHTML = '<i class="fa-solid fa-magnifying-glass text-[10px]"></i> <span>Fetch Real Satellite Data</span>';
       }
     }
 
@@ -2239,7 +2266,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
     async function executeAnalysis(customQuery) {
       const query = (customQuery || document.getElementById('queryInput').value).trim();
       if (!query) {
-        alert('Please enter a natural language query.');
+        showToast('Please enter a natural language question before running analysis.', true);
         return;
       }
 
@@ -2249,6 +2276,13 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       const formData = new FormData();
       formData.append('query', query);
       formData.append('input_mode', activeInputMode);
+
+      // Send drawn image-space AOI crop box [xmin, ymin, xmax, ymax] when active
+      if (currentDisplayMode === 'image' && Array.isArray(drawnAOIBbox) && drawnAOIBbox.length === 4) {
+        if (drawnAOIBbox.every(v => v >= 0.0 && v <= 1.0)) {
+          formData.append('aoi_bbox', JSON.stringify(drawnAOIBbox));
+        }
+      }
 
       if (selectedFiles.length > 0) {
         for (let i = 0; i < selectedFiles.length; i++) {
@@ -2268,15 +2302,16 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         });
 
         if (!res.ok) {
-          const err = await res.json();
+          const err = await res.json().catch(() => ({ detail: `Server returned HTTP ${res.status}` }));
           throw new Error(err.detail || 'Analysis request failed');
         }
 
         currentResponse = await res.json();
         currentSessionTraceId = currentResponse.execution_trace.trace_id;
         renderAnalysisResults(currentResponse, query);
+        showToast('Analysis completed successfully with verifiable audit trace.', false);
       } catch (error) {
-        alert('Error during execution: ' + error.message);
+        showToast('Execution error: ' + error.message, true);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('executeBtn').disabled = false;
@@ -2309,7 +2344,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       const bulletList = document.getElementById('bulletList');
       if (bullets.length > 0) {
         bulletCont.classList.remove('hidden');
-        bulletList.innerHTML = bullets.map(b => `<li>${b}</li>`).join('');
+        bulletList.innerHTML = bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('');
       } else {
         bulletCont.classList.add('hidden');
       }
@@ -2334,25 +2369,25 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
       // Robust regex fallbacks from text_answer and summary bullets if missing or 0
       if ((totChanged === null || totChanged === 0) && fullText) {
-        const m = fullText.match(/(?:total (?:surface )?area changed|altered|affected|experienced visible surface alterations|overall)[^\d]*([\d,.]+)\s*(?:ha|hectares)/i) ||
-                  fullText.match(/([\d,.]+)\s*hectares/i);
+        const m = fullText.match(/(?:total (?:surface )?area changed|altered|affected|experienced visible surface alterations|overall)[^\\d]*([\\d,.]+)\\s*(?:ha|hectares)/i) ||
+                  fullText.match(/([\\d,.]+)\\s*hectares/i);
         if (m) totChanged = parseFloat(m[1].replace(/,/g, ''));
       }
       if ((builtup === null || builtup === 0) && fullText) {
-        const m = fullText.match(/(?:built-?up|paved|infrastructure)[^\d]*([\d,.]+)\s*ha/i);
+        const m = fullText.match(/(?:built-?up|paved|infrastructure)[^\\d]*([\\d,.]+)\\s*ha/i);
         if (m) builtup = parseFloat(m[1].replace(/,/g, ''));
       }
       if ((vegLoss === null || vegLoss === 0) && fullText) {
-        const m = fullText.match(/(?:vegetation (?:canopy )?loss|clearing)[^\d]*([\d,.]+)\s*ha/i);
+        const m = fullText.match(/(?:vegetation (?:canopy )?loss|clearing)[^\\d]*([\\d,.]+)\\s*ha/i);
         if (m) vegLoss = parseFloat(m[1].replace(/,/g, ''));
       }
       if ((waterInc === null || waterInc === 0) && fullText) {
-        const m = fullText.match(/(?:water (?:surface )?expansion|water-covered area|flood(?:ed|ing)?)[^\d]*([\d,.]+)\s*(?:ha|hectares)/i);
+        const m = fullText.match(/(?:water (?:surface )?expansion|water-covered area|flood(?:ed|ing)?)[^\\d]*([\\d,.]+)\\s*(?:ha|hectares)/i);
         if (m) waterInc = parseFloat(m[1].replace(/,/g, ''));
       }
       if ((changedPct === null || changedPct === 0) && fullText) {
-        const m = fullText.match(/\(([\d,.]+)%\s*of\s*(?:monitored\s*)?AOI\)/i) ||
-                  fullText.match(/([\d,.]+)%\s*(?:of the valid land area|coverage)/i);
+        const m = fullText.match(/\\(([\\d,.]+)%\\s*of\\s*(?:monitored\\s*)?AOI\\)/i) ||
+                  fullText.match(/([\\d,.]+)%\\s*(?:of the valid land area|coverage)/i);
         if (m) changedPct = parseFloat(m[1]);
       }
 
@@ -2401,10 +2436,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         toolsList.innerHTML = trace.tools_executed.map(t => `
           <div class="p-2 rounded bg-void-950 border border-void-800 text-[11px] flex justify-between items-center">
             <div>
-              <b class="text-white">${t.tool_name}</b>
-              <span class="text-slate-500 block text-[10px]">${t.model_checkpoint}</span>
+              <b class="text-white">${escapeHtml(t.tool_name)}</b>
+              <span class="text-slate-500 block text-[10px]">${escapeHtml(t.model_checkpoint)}</span>
             </div>
-            <span class="text-emerald-400 font-mono text-[10px]">${t.execution_time_ms} ms</span>
+            <span class="text-emerald-400 font-mono text-[10px]">${escapeHtml(t.execution_time_ms)} ms</span>
           </div>
         `).join('');
       }
@@ -2412,17 +2447,17 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       // Enable PDF download
       document.getElementById('headerDownloadBtn').disabled = false;
 
-      // Append to chat history
+      // Append to chat history safely (DOM textContent prevents XSS)
       const historyBox = document.getElementById('chatHistoryBox');
       const chatItem = document.createElement('div');
       chatItem.className = 'p-2 rounded bg-void-950/80 border border-void-800 space-y-1';
       chatItem.innerHTML = `
         <div class="flex items-center justify-between text-[10px] text-slate-400">
           <span class="text-crimson-300 font-bold"><i class="fa-solid fa-user text-[9px] mr-1"></i> Query</span>
-          <span class="font-mono">${new Date().toLocaleTimeString()}</span>
+          <span class="font-mono">${escapeHtml(new Date().toLocaleTimeString())}</span>
         </div>
-        <p class="text-slate-200 text-[11px]">${queryUsed}</p>
-        <p class="text-slate-400 text-[10px] border-t border-void-800 pt-1">${data.result.text_answer.slice(0, 140)}...</p>
+        <p class="text-slate-200 text-[11px]">${escapeHtml(queryUsed)}</p>
+        <p class="text-slate-400 text-[10px] border-t border-void-800 pt-1">${escapeHtml((data.result.text_answer || '').slice(0, 140))}...</p>
       `;
       historyBox.appendChild(chatItem);
       historyBox.scrollTop = historyBox.scrollHeight;

@@ -99,7 +99,7 @@ class CopernicusProvider:
         # Matches against the existing copernicus_service catalog
         fallback_data = copernicus_service.search_scenes(
             aoi_name=aoi_name,
-            max_cloud_cover=max_cloud,
+            max_cloud=max_cloud,
             limit=limit
         )
 

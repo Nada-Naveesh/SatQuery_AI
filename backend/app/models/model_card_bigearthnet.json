@@ -1,37 +1,31 @@
 {
   "model_id": "satquery-multimodal-adapter-bigearthnet-v1",
   "name": "SatQuery Multimodal Dual-Stream RS Adapter",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "architecture": "Dual-Stream 2D CNN (Optical 3-ch + SAR 2-ch) with Fusion Gate & InfoNCE Projection",
   "competition": "Smart India Hackathon 2026",
   "problem_statement_id": "SIH 26167",
   "organization": "ISRO / Space Applications Centre (SAC), Ahmedabad",
-  "description": "Domain-adapted dual-stream vision-language adapter trained on paired Sentinel-1 SAR (C-band dual-pol VV/VH) and Sentinel-2 Multispectral Optical imagery from BigEarthNet.txt with 19 CORINE land-cover classes.",
+  "description": "Lightweight dual-stream neural adapter trained on paired Optical + SAR patches aligned to the 19 CORINE land-cover classes from BigEarthNet.",
   "modalities": [
-    "Sentinel-2 MSI Level-2A (Optical/VNIR)",
-    "Sentinel-1 C-band SAR GRD (VV/VH Backscatter)",
-    "Cartosat-2S High-Resolution Optical (0.65m)",
-    "RISAT-1 / RISAT-2B C-band SAR"
+    "Sentinel-2 MSI Level-2A (Optical/RGB)",
+    "Sentinel-1 C-band SAR GRD (VV/VH Proxy)"
   ],
   "adapter_weights_file": "backend/app/models/adaptation/bigearthnet_adapter.pt",
   "weights_size_bytes": 1377893,
   "training_details": {
-    "dataset": "BigEarthNet.txt",
+    "dataset": "Local BigEarthNet CORINE-19 synthetic validation/adaptation manifest (15 patches across train/val/test)",
     "loss_function": "Multi-label BCEWithLogitsLoss + Symmetric InfoNCE Contrastive Alignment",
     "optimizer": "AdamW (lr=1e-3, weight_decay=1e-4)",
     "epochs": 20,
-    "initial_loss": 1.1113,
-    "final_training_loss": 0.0281,
-    "validation_loss": 0.0157,
-    "multi_label_accuracy": 100.0
+    "notes": "Weights in bigearthnet_adapter.pt are trained cleanly on the local manifest via scripts/train_adaptation_adapter.py; full-scale BigEarthNet.txt training requires downloading the external 464K-pair archive."
   },
   "intended_use": [
-    "Remote-Sensing Visual Question Answering (RS-VQA)",
-    "Multi-class Land Cover Scene Captioning",
-    "Referring Expression Grounding",
-    "All-Weather Optical-SAR Cross-Modal Fusion"
+    "Multi-class Land Cover Classification Assistance",
+    "Optical-SAR Cross-Modal Feature Embeddings"
   ],
   "limitations": [
-    "Trained on 10m to 20m equivalent ground sampling distance; sub-meter Cartosat imagery benefits from spatial interpolation.",
-    "Cloud occlusion over optical imagery requires SAR stream activation for reliable dielectric surface penetration."
+    "Current local weights were fit on a compact 5-class-group local manifest for CPU latency & portability; predictions should be interpreted alongside physical spectral indices (NDVI/NDWI/NDBI) and SAR sigma0 backscatter thresholds.",
+    "Unreferenced PNG/JPEG uploads without GeoTIFF affine tags cannot guarantee metric Ground Sampling Distance."
   ]
 }

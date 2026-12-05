@@ -1,7 +1,10 @@
 import os
 import io
 import json
+import time
 import uuid
+import logging
+from collections import OrderedDict, deque
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 
@@ -17,7 +20,7 @@ from backend.app.schemas import (
     InputSummary
 )
 from backend.app.validators import validate_upload_files
-from backend.app.utils.image_io import load_image_from_bytes, load_image_from_path
+from backend.app.utils.image_io import load_image_from_bytes, load_image_from_path, extract_raster_metadata
 from backend.app.utils.geo_utils import detect_modality_heuristics
 from backend.app.utils.report_generator import generate_mission_pdf_report
 from backend.app.agent.controller import controller
@@ -31,20 +34,55 @@ from backend.app.jobs.job_store import job_store
 from backend.app.jobs.analysis_jobs import run_analysis_job_sync
 from backend.app.mission_control import MISSION_CONTROL_HTML
 
+logger = logging.getLogger(__name__)
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     description="Interactive Vision-Language Assistant for Multimodal Remote Sensing (SIH 2026 PS 26167)"
 )
 
-# Enable CORS for local Next.js frontend or external clients
+# Restrict CORS to configured origins (avoid wildcard with allow_credentials=True)
+_cors_origins = settings.cors_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=_cors_origins,
+    allow_credentials=("*" not in _cors_origins),
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# Sliding-window in-memory rate limiter for heavy POST endpoints
+_RATE_BUCKETS: Dict[str, deque] = {}
+
+
+def check_rate_limit(client_key: str, limit_per_min: int) -> bool:
+    """Returns True if request is allowed, False if rate limit exceeded."""
+    now = time.time()
+    q = _RATE_BUCKETS.setdefault(client_key, deque())
+    while q and now - q[0] > 60.0:
+        q.popleft()
+    if len(q) >= limit_per_min:
+        return False
+    q.append(now)
+    return True
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    if request.method == "POST" and request.url.path.startswith("/api/"):
+        client_host = request.client.host if request.client else "unknown"
+        if client_host != "testclient":
+            if not check_rate_limit(client_host, settings.RATE_LIMIT_RPM):
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded. Please wait before submitting another analysis."}
+                )
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 # Mount static directories
 app.mount("/static/demo_scenarios", StaticFiles(directory=str(settings.DEMO_SCENARIOS_DIR)), name="demo_scenarios")
@@ -70,8 +108,16 @@ app.mount("/static/outputs", StaticFiles(directory=str(OUTPUTS_STATIC_DIR)), nam
 
 app.mount("/static", StaticFiles(directory=str(settings.STATIC_DIR)), name="static")
 
-# In-memory store for session traces and cached payloads
-SESSION_TRACES: Dict[str, Dict[str, Any]] = {}
+# Bounded in-memory LRU cache for active session traces and image arrays
+SESSION_TRACES: OrderedDict[str, Dict[str, Any]] = OrderedDict()
+_COP_HEALTH_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def _store_session_trace(trace_id: str, payload: Dict[str, Any]) -> None:
+    SESSION_TRACES[trace_id] = payload
+    SESSION_TRACES.move_to_end(trace_id)
+    while len(SESSION_TRACES) > settings.MAX_SESSION_TRACES:
+        SESSION_TRACES.popitem(last=False)
 
 def get_all_scenarios() -> List[DemoScenario]:
     """
@@ -236,13 +282,21 @@ def get_all_scenarios() -> List[DemoScenario]:
 @app.get("/api/health")
 @app.get("/api/v1/health")
 def health_check():
-    cop_check = copernicus_provider.check_connection()
+    now = time.time()
+    if _COP_HEALTH_CACHE["data"] is not None and (now - _COP_HEALTH_CACHE["ts"]) < 60.0:
+        cop_check = _COP_HEALTH_CACHE["data"]
+    else:
+        cop_check = copernicus_provider.check_connection()
+        _COP_HEALTH_CACHE["ts"] = now
+        _COP_HEALTH_CACHE["data"] = cop_check
+
     return {
         "status": "online",
         "router": "ready",
         "copernicus": cop_check.get("status", "connected"),
         "analysis_engine": "ready",
         "project": settings.PROJECT_NAME,
+        "version": settings.VERSION,
         "ps_id": settings.SIH_PS_ID,
         "organization": settings.ORGANIZATION,
         "device": settings.DEVICE,
@@ -332,19 +386,25 @@ def list_demo_packages():
 @app.get("/api/v1/analysis/{trace_id}")
 def get_analysis_output(trace_id: str):
     """Retrieves full persisted analysis output package or live job status."""
+    try:
+        safe_id = trace_service.validate_trace_id(trace_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid analysis or trace identifier format.")
+
     # 1. Check job_store for asynchronous jobs
-    job = job_store.get_job(trace_id)
+    job = job_store.get_job(safe_id)
     if job:
         return job.model_dump()
 
     # 2. Check in-memory session traces
-    session = SESSION_TRACES.get(trace_id)
+    session = SESSION_TRACES.get(safe_id)
     if session:
         return session
 
     # 3. Check persisted outputs on disk
-    out_dir = settings.ROOT_DIR / "outputs" / trace_id
-    if out_dir.exists() and (out_dir / "trace.json").exists():
+    out_dir = (settings.ROOT_DIR / "outputs" / safe_id).resolve()
+    outputs_root = (settings.ROOT_DIR / "outputs").resolve()
+    if out_dir.parent == outputs_root and out_dir.exists() and (out_dir / "trace.json").exists():
         with open(out_dir / "trace.json", "r") as f:
             tr = json.load(f)
         stats = {}
@@ -352,12 +412,12 @@ def get_analysis_output(trace_id: str):
             with open(out_dir / "statistics.json", "r") as f:
                 stats = json.load(f)
         return {
-            "trace_id": trace_id,
+            "trace_id": safe_id,
             "execution_trace": tr,
             "statistics": stats,
-            "overlay_url": f"/outputs/{trace_id}/change_overlay.png" if (out_dir / "change_overlay.png").exists() else None
+            "overlay_url": f"/outputs/{safe_id}/change_overlay.png" if (out_dir / "change_overlay.png").exists() else None
         }
-    raise HTTPException(status_code=404, detail=f"Analysis job or trace '{trace_id}' not found.")
+    raise HTTPException(status_code=404, detail=f"Analysis job or trace '{safe_id}' not found.")
 
 
 AOI_REGISTRY = {
@@ -616,19 +676,51 @@ def search_copernicus_scenes(
 @app.get("/api/v1/trace/{trace_id}")
 def get_audit_trace(trace_id: str):
     """Retrieves an auditable, cryptographically hashed execution trace for post-mission verification."""
-    trace = trace_service.get_trace(trace_id)
+    try:
+        safe_tid = trace_service.validate_trace_id(trace_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trace identifier format.")
+    trace = trace_service.get_trace(safe_tid)
     if not trace:
-        trace = SESSION_TRACES.get(trace_id)
+        trace = SESSION_TRACES.get(safe_tid)
     if not trace:
-        raise HTTPException(status_code=404, detail=f"Execution trace '{trace_id}' not found.")
+        raise HTTPException(status_code=404, detail=f"Execution trace '{safe_tid}' not found.")
     return trace
 
 
 @app.get("/api/traces")
 @app.get("/api/v1/traces")
-def list_audit_traces(limit: int = 50):
+def list_audit_traces(limit: int = Query(50, ge=1, le=200)):
     """Lists recently executed audit traces for post-analysis review."""
     return trace_service.list_traces(limit=limit)
+
+
+def _crop_images_to_aoi_bbox(raw_images: List[Any], aoi_bbox_str: Optional[str]) -> List[Any]:
+    """Crops raster arrays to normalized drawn AOI [xmin, ymin, xmax, ymax] in [0, 1] when valid."""
+    if not aoi_bbox_str:
+        return raw_images
+    try:
+        vals = json.loads(aoi_bbox_str) if aoi_bbox_str.strip().startswith("[") else [float(x) for x in aoi_bbox_str.split(",")]
+        if len(vals) != 4:
+            return raw_images
+        x1, y1, x2, y2 = [float(v) for v in vals]
+        # Only crop normalized viewport box coordinates in [0, 1]
+        if not (0.0 <= x1 < x2 <= 1.0 and 0.0 <= y1 < y2 <= 1.0):
+            return raw_images
+        if (x2 - x1) < 0.05 or (y2 - y1) < 0.05:
+            return raw_images
+        cropped = []
+        for arr in raw_images:
+            h, w = arr.shape[:2]
+            px1, px2 = max(0, int(round(x1 * w))), min(w, int(round(x2 * w)))
+            py1, py2 = max(0, int(round(y1 * h))), min(h, int(round(y2 * h)))
+            if (px2 - px1) >= 32 and (py2 - py1) >= 32:
+                cropped.append(arr[py1:py2, px1:px2])
+            else:
+                cropped.append(arr)
+        return cropped
+    except Exception:
+        return raw_images
 
 
 @app.post("/api/v1/analyze", response_model=AnalysisResponse)
@@ -640,13 +732,17 @@ async def analyze_remote_sensing_query(
     analysis_mode: Optional[str] = Form(None),
     input_mode: Optional[str] = Form(None),
     session_trace_id: Optional[str] = Form(None),
+    aoi_bbox: Optional[str] = Form(None),
     files: Optional[List[UploadFile]] = File(None)
 ):
     """
     Primary agentic remote-sensing query endpoint.
-    Accepts user-uploaded satellite image files (GeoTIFF/PNG/JPEG),
+    Accepts user-uploaded satellite image files (GeoTIFF/PNG/WEBP/JPEG),
     pre-configured demo scenarios, or catalog-indexed scenes (e.g. Gudlavalleru).
     """
+    if not query or not query.strip():
+        raise HTTPException(status_code=400, detail="Natural language query cannot be empty.")
+    query = query.strip()
     raw_images = []
     filenames = []
     modalities = []
@@ -851,8 +947,21 @@ async def analyze_remote_sensing_query(
                 detail="Must upload 1 or 2 satellite images (GeoTIFF / PNG / WEBP / JPEG), select a pre-configured scenario/scene, or provide an active session_trace_id."
             )
         validated_files = await validate_upload_files(files)
+        has_geo_meta = False
+        detected_crs = "EPSG:4326"
+        detected_res = 10.0
         for content, fname in validated_files:
-            arr, _ = load_image_from_bytes(content, filename=fname)
+            try:
+                arr, _ = load_image_from_bytes(content, filename=fname)
+            except ValueError as err:
+                raise HTTPException(status_code=400, detail=f"Invalid or corrupted image '{fname}': {err}")
+            rmeta = extract_raster_metadata(content, filename=fname)
+            if rmeta.get("is_georeferenced"):
+                has_geo_meta = True
+                if rmeta.get("crs"):
+                    detected_crs = str(rmeta["crs"])
+                if rmeta.get("resolution_m"):
+                    detected_res = float(rmeta["resolution_m"])
             raw_images.append(arr)
             filenames.append(fname)
             modalities.append(detect_modality_heuristics(fname, arr.shape[2] if arr.ndim == 3 else 1, arr))
@@ -861,7 +970,9 @@ async def analyze_remote_sensing_query(
             "sensor": "User Uploaded Satellite Sensor",
             "real_data_source": "User Uploaded Satellite Scene",
             "area": "Operator Region of Interest",
-            "crs": "EPSG:4326"
+            "crs": detected_crs,
+            "resolution_m": detected_res,
+            "is_georeferenced": has_geo_meta,
         }
 
     # Ensure valid imagery was resolved
@@ -871,11 +982,18 @@ async def analyze_remote_sensing_query(
             detail="No valid satellite image data could be loaded for processing."
         )
 
-    # Apply input_mode if provided
+    # Crop to drawn viewport AOI if supplied
+    raw_images = _crop_images_to_aoi_bbox(raw_images, aoi_bbox)
+
+    # Apply input_mode safely without breaking smart intent routing
     if input_mode and isinstance(input_mode, str):
         scenario_meta["input_mode"] = input_mode
         if task_hint in ("auto", None):
-            task_hint = input_mode
+            mode_norm = input_mode.strip().lower()
+            if mode_norm in ("bi_temporal_pair", "bitemporal_pair", "temporal_change"):
+                task_hint = "change_detection"
+            elif mode_norm in ("optical_sar_pair", "optical_sar_fusion"):
+                task_hint = "optical_sar_fusion"
 
     # Execute Agent Controller with full real satellite metadata
     response = controller.execute(
@@ -887,10 +1005,10 @@ async def analyze_remote_sensing_query(
         scenario_meta=scenario_meta
     )
 
-    # Save session trace & images for PDF report generation
+    # Save session trace & images in bounded LRU cache for PDF report generation
     trace_id = response.execution_trace.trace_id
     comp_image = raw_images[1] if len(raw_images) > 1 else None
-    SESSION_TRACES[trace_id] = {
+    _store_session_trace(trace_id, {
         "query": query,
         "detected_task": response.detected_task,
         "analysis_result": response.result.model_dump(),
@@ -899,7 +1017,7 @@ async def analyze_remote_sensing_query(
         "base_image": raw_images[0],
         "comparison_image": comp_image,
         "evidence_overlay_b64": response.result.visual_evidence.overlay_base64 if response.result.visual_evidence else None
-    }
+    })
 
     # Persist verifiable output package to disk under outputs/{trace_id}
     try:
@@ -916,7 +1034,7 @@ async def analyze_remote_sensing_query(
             with open(out_dir / "statistics.json", "w") as f:
                 json.dump(response.result.visual_evidence.metric_summary, f, indent=2)
     except Exception as err:
-        print(f"Warning: Failed to persist output package for {trace_id}: {err}")
+        logger.warning("Failed to persist output package for %s: %s", trace_id, err)
 
     return response
 
@@ -930,6 +1048,7 @@ async def analyze_remote_sensing_query_alias(
     analysis_mode: Optional[str] = Form(None),
     input_mode: Optional[str] = Form(None),
     session_trace_id: Optional[str] = Form(None),
+    aoi_bbox: Optional[str] = Form(None),
     files: Optional[List[UploadFile]] = File(None)
 ):
     """Alias for /api/v1/analyze supporting all parameter combinations."""
@@ -941,6 +1060,7 @@ async def analyze_remote_sensing_query_alias(
         analysis_mode=analysis_mode if isinstance(analysis_mode, str) else None,
         input_mode=input_mode if isinstance(input_mode, str) else None,
         session_trace_id=session_trace_id if isinstance(session_trace_id, str) else None,
+        aoi_bbox=aoi_bbox if isinstance(aoi_bbox, str) else None,
         files=files
     )
 
@@ -1027,12 +1147,19 @@ def download_pdf_report(trace_id: str = Query(...)):
     Ensures Before and After panels contain ONLY genuine satellite imagery or real streets maps,
     with zero synthetic diagrams.
     """
-    session = SESSION_TRACES.get(trace_id)
-    if not session:
-        raise HTTPException(status_code=404, detail=f"No execution record found for trace '{trace_id}'.")
+    try:
+        safe_tid = trace_service.validate_trace_id(trace_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trace identifier format.")
 
-    pdf_filename = f"SatQuery_MissionReport_{trace_id}.pdf"
-    pdf_path = settings.REPORTS_DIR / pdf_filename
+    session = SESSION_TRACES.get(safe_tid)
+    if not session:
+        raise HTTPException(status_code=404, detail=f"No execution record found for trace '{safe_tid}'.")
+
+    pdf_filename = f"SatQuery_MissionReport_{safe_tid}.pdf"
+    pdf_path = (settings.REPORTS_DIR / pdf_filename).resolve()
+    if pdf_path.parent != settings.REPORTS_DIR.resolve():
+        raise HTTPException(status_code=400, detail="Invalid report path.")
 
     # Encode base image
     base_buf = io.BytesIO()
@@ -1134,17 +1261,21 @@ async def start_analysis_job(
 
         uploaded_files = form.getlist("files")
         if uploaded_files:
+            valid_uploads = await validate_upload_files([u for u in uploaded_files if hasattr(u, "read") and getattr(u, "filename", None)])
             has_geo_meta = False
-            for upload in uploaded_files:
-                if hasattr(upload, "read") and hasattr(upload, "filename") and upload.filename:
-                    content = await upload.read()
-                    if content:
-                        img, meta = load_image_from_bytes(content, upload.filename)
-                        raw_images.append(img)
-                        if meta.get("crs") or meta.get("transform"):
-                            has_geo_meta = True
-                            if meta.get("crs"):
-                                crs = str(meta.get("crs"))
+            for content, fname in valid_uploads:
+                try:
+                    img, _ = load_image_from_bytes(content, fname)
+                except ValueError as err:
+                    raise HTTPException(status_code=400, detail=f"Invalid image '{fname}': {err}")
+                raw_images.append(img)
+                rmeta = extract_raster_metadata(content, fname)
+                if rmeta.get("is_georeferenced"):
+                    has_geo_meta = True
+                    if rmeta.get("crs"):
+                        crs = str(rmeta["crs"])
+                    if rmeta.get("resolution_m"):
+                        resolution_m = float(rmeta["resolution_m"])
             is_georef = has_geo_meta
     else:
         query = request.query_params.get("query", query)
@@ -1198,11 +1329,15 @@ async def start_analysis_job(
 @app.get("/api/analysis/{job_id}/results")
 def get_analysis_results_endpoint(job_id: str):
     """Returns final structured results and physical area metrics for an analysis job."""
-    job = job_store.get_job(job_id)
+    try:
+        safe_jid = trace_service.validate_trace_id(job_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid job identifier format.")
+    job = job_store.get_job(safe_jid)
     if not job:
-        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+        raise HTTPException(status_code=404, detail=f"Job '{safe_jid}' not found.")
     if job.status == "failed":
-        return {"status": "failed", "error": job.error_message}
+        return {"status": "failed", "error": job.error or job.message}
     if job.status != "completed" or not job.result:
         return {
             "status": job.status,
@@ -1234,15 +1369,22 @@ def get_analysis_overlay_endpoint(job_id: str):
 def get_analysis_report_endpoint(job_id: str):
     """Generates and serves the authentic PDF mission intelligence report for a completed job."""
     import base64
-    job = job_store.get_job(job_id)
-    trace_id = job.result.get("trace_id", job_id) if (job and job.result) else job_id
+    try:
+        safe_jid = trace_service.validate_trace_id(job_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid job identifier format.")
+    job = job_store.get_job(safe_jid)
+    raw_tid = job.result.get("trace_id", safe_jid) if (job and job.result) else safe_jid
+    trace_id = trace_service.validate_trace_id(raw_tid)
 
-    session = SESSION_TRACES.get(trace_id) or SESSION_TRACES.get(job_id)
+    session = SESSION_TRACES.get(trace_id) or SESSION_TRACES.get(safe_jid)
     if not session:
-        raise HTTPException(status_code=404, detail=f"No execution record found for job '{job_id}'.")
+        raise HTTPException(status_code=404, detail=f"No execution record found for job '{safe_jid}'.")
 
     pdf_filename = f"SatQuery_MissionReport_{trace_id}.pdf"
-    pdf_path = settings.REPORTS_DIR / pdf_filename
+    pdf_path = (settings.REPORTS_DIR / pdf_filename).resolve()
+    if pdf_path.parent != settings.REPORTS_DIR.resolve():
+        raise HTTPException(status_code=400, detail="Invalid report path.")
 
     if pdf_path.exists():
         return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=pdf_filename)

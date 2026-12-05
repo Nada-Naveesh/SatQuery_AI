@@ -1,9 +1,13 @@
+import io
 import time
 from typing import Dict, Any, List, Optional
 import numpy as np
+from PIL import Image
 
+from backend.app.config import settings
 from backend.app.tools.base_tool import BaseSpecialistTool, ToolResult
 from backend.app.utils.report_generator import generate_mission_pdf_report
+
 
 class ReportGeneratorTool(BaseSpecialistTool):
     """
@@ -35,20 +39,51 @@ class ReportGeneratorTool(BaseSpecialistTool):
         query_text = query or params.get("query", "Remote Sensing Mission Query")
         detected_task = params.get("detected_task", "multimodal_analysis")
         tool_records = params.get("tools_executed", [])
-        evidence_b64 = params.get("visual_overlay_b64")
         summary_bullets = params.get("summary_bullet_points", [])
         stats = params.get("metric_summary", {})
 
-        pdf_bytes = generate_mission_pdf_report(
-            trace_id=trace_id,
+        out_path = settings.REPORTS_DIR / f"SatQuery_MissionReport_{trace_id}.pdf"
+        analysis_result = {
+            "text_answer": params.get("text_answer", f"Analysis completed for {query_text}."),
+            "confidence_score": float(params.get("confidence_score", 0.90)),
+            "summary_bullet_points": summary_bullets,
+            "visual_evidence": {"metric_summary": stats},
+        }
+        execution_trace = {
+            "trace_id": trace_id,
+            "tools_executed": tool_records,
+        }
+        input_summary = params.get("input_summary", {
+            "acquisition_date": params.get("acquisition_date", "Latest"),
+            "area": params.get("area", "Target Area of Interest"),
+            "sensor": params.get("sensor", "Sentinel-2 L2A"),
+        })
+
+        base_bytes = None
+        if images and images[0] is not None:
+            buf = io.BytesIO()
+            Image.fromarray(images[0].astype(np.uint8)).save(buf, format="PNG")
+            base_bytes = buf.getvalue()
+
+        comp_bytes = None
+        if len(images) > 1 and images[1] is not None:
+            buf = io.BytesIO()
+            Image.fromarray(images[1].astype(np.uint8)).save(buf, format="PNG")
+            comp_bytes = buf.getvalue()
+
+        generate_mission_pdf_report(
+            output_path=out_path,
             query=query_text,
             detected_task=detected_task,
-            tool_records=tool_records,
-            visual_evidence_b64=evidence_b64,
-            summary_bullet_points=summary_bullets,
-            statistics=stats
+            analysis_result=analysis_result,
+            execution_trace=execution_trace,
+            input_summary=input_summary,
+            base_image_bytes=base_bytes,
+            comparison_image_bytes=comp_bytes,
+            evidence_image_bytes=None,
         )
 
+        pdf_bytes = out_path.read_bytes() if out_path.exists() else b""
         elapsed_ms = (time.perf_counter() - start_t) * 1000.0
         pdf_size_kb = len(pdf_bytes) / 1024.0
 

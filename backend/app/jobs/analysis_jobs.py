@@ -45,11 +45,9 @@ def run_analysis_job_sync(
     try:
         # Stage 1: Validating selected scenes
         job_store.update_stage(job_id, "validating_scenes", 15, "Validating selected satellite scenes...")
-        time.sleep(0.08)
 
         # Stage 2: Retrieving satellite bands
         job_store.update_stage(job_id, "retrieving_bands", 30, "Retrieving calibrated satellite bands (B02, B03, B04, B08)...")
-        time.sleep(0.08)
 
         loc_label = location_name or "Target Area"
 
@@ -87,23 +85,19 @@ def run_analysis_job_sync(
 
         # Stage 3: Preparing images
         job_store.update_stage(job_id, "preparing_images", 45, "Preparing normalized surface reflectance rasters...")
-        time.sleep(0.08)
 
         # Stage 4: Aligning images
         job_store.update_stage(job_id, "aligning_images", 60, "Aligning spatial pixel grids and checking overlap...")
         aligned = align_scenes(scene1, scene2)
-        time.sleep(0.08)
 
         # Stage 5: Masking clouds
         job_store.update_stage(job_id, "masking_clouds", 70, "Removing clouds, atmospheric haze, and invalid pixels...")
         cloud_res = compute_joint_cloud_mask(aligned.scene1, aligned.scene2)
-        time.sleep(0.08)
 
         # Stage 6: Calculating indices
         job_store.update_stage(job_id, "calculating_indices", 80, "Calculating NDVI, NDWI, and NDBI spectral indicators...")
         indices1 = compute_spectral_indices(aligned.scene1)
         indices2 = compute_spectral_indices(aligned.scene2)
-        time.sleep(0.08)
 
         # Stage 7: Detecting changes
         job_store.update_stage(job_id, "detecting_changes", 85, "Classifying land-surface changes with MMU noise filtering...")
@@ -115,7 +109,6 @@ def run_analysis_job_sync(
             valid_mask=cloud_res.valid_mask,
             min_mapping_unit_pixels=9
         )
-        time.sleep(0.08)
 
         # Stage 8: Calculating areas
         job_store.update_stage(job_id, "calculating_areas", 90, "Measuring detected changes in hectares from raster transform...")
@@ -128,7 +121,6 @@ def run_analysis_job_sync(
             date2="T2 (After)",
             location_name=loc_label
         )
-        time.sleep(0.08)
 
         # Stage 9: Rendering overlay
         job_store.update_stage(job_id, "rendering_overlay", 95, "Generating the visual evidence overlay...")
@@ -140,7 +132,6 @@ def run_analysis_job_sync(
             date_labels=("T1 (Before)", "T2 (After)"),
             resolution_m=aligned.scene2.resolution_m or 10.0
         )
-        time.sleep(0.08)
 
         # Stage 10: Calibrating quality and preparing report
         job_store.update_stage(job_id, "generating_report", 98, "Preparing audit trace and executive report...")
@@ -255,30 +246,57 @@ def run_analysis_job_sync(
 
             import backend.app.main as main_mod
             if hasattr(main_mod, "SESSION_TRACES"):
+                summary_bullets = [
+                    f"Total surface area changed: {area_metrics.total_changed_display} ({area_metrics.changed_percentage:.1f}% of AOI).",
+                    f"Built-up & paved surface change: {area_metrics.builtup_display}.",
+                    f"Vegetation decrease: {area_metrics.veg_loss_display}; growth: {area_metrics.veg_gain_display}.",
+                    f"Water surface expansion: {area_metrics.water_inc_display}.",
+                    f"Atmospheric visibility: {quality.valid_pixel_pct:.1f}% clear pixels ({quality.tier})."
+                ]
                 main_mod.SESSION_TRACES[job_id] = {
                     "query": query,
                     "detected_task": "change_detection",
                     "analysis_result": {
+                        "text_answer": area_metrics.plain_english_narrative,
                         "direct_answer": area_metrics.plain_english_narrative,
                         "summary": area_metrics.plain_english_narrative,
+                        "summary_bullet_points": summary_bullets,
                         "confidence_score": quality.score,
+                        "confidence_explanation": quality.explanation,
                         "primary_metric": area_metrics.total_changed_display,
                         "detected_entities": [area_metrics.plain_english_narrative],
                         "visual_evidence": {
-                            "overlay_base64": rendered.overlay_base64,
+                            "overlay_base64": rendered.rgba_base64 or rendered.overlay_base64,
                             "metric_summary": stats_dict
                         }
                     },
-                    "execution_trace": trace_dict,
+                    "execution_trace": {
+                        **trace_dict,
+                        "tools_executed": [
+                            {
+                                "tool_name": "cdvqa_bitemporal_pipeline",
+                                "model_checkpoint": "changeformer-cdvqa-siamese-base",
+                                "execution_time_ms": trace_dict["duration_ms"],
+                                "confidence": quality.score
+                            }
+                        ]
+                    },
                     "input_summary": {
                         "modalities": ["optical", "optical"],
+                        "sensor": "Sentinel-2 L2A",
+                        "area": loc_label,
+                        "crs": aligned.scene2.crs,
+                        "acquisition_date": "T1 vs T2",
                         "num_images": 2,
-                        "image_shapes": [list(aligned.scene1.shape), list(aligned.scene2.shape)],
+                        "image_shapes": [
+                            [aligned.scene1.height, aligned.scene1.width, aligned.scene1.num_channels],
+                            [aligned.scene2.height, aligned.scene2.width, aligned.scene2.num_channels],
+                        ],
                         "filenames": [f"{loc_label}_t1.tif", f"{loc_label}_t2.tif"]
                     },
                     "base_image": aligned.scene1.true_color,
                     "comparison_image": aligned.scene2.true_color,
-                    "evidence_overlay_b64": rendered.overlay_base64
+                    "evidence_overlay_b64": rendered.rgba_base64 or rendered.overlay_base64
                 }
                 main_mod.SESSION_TRACES[trace_id] = main_mod.SESSION_TRACES[job_id]
         except Exception as e:

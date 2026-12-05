@@ -1,0 +1,15 @@
+.git
+.pytest_cache
+__pycache__
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+node_modules
+.next
+scratch
+outputs/*
+backend/static/reports/*.pdf
+backend/logs/traces/*.json
