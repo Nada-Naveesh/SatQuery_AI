@@ -83,15 +83,15 @@ export default function DemoPage() {
   return (
     <div className="min-h-screen bg-space-900 text-slate-100 flex flex-col font-sans">
       <Head>
-        <title>SIH 2026 Live Demo — SatQuery AI (PS 26167)</title>
+        <title>Live Demo — SatQuery AI</title>
       </Head>
 
       <header className="border-b border-space-700 bg-space-800 px-6 py-4 flex items-center justify-between">
         <div>
           <h1 className="text-base font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
-            SatQuery AI &bull; ISRO 2-3 Minute Hackathon Demo Mode
+            SatQuery AI &bull; Multimodal Earth Observation Demo
           </h1>
-          <p className="text-xs text-slate-400">Problem Statement 26167 &bull; Space Technology</p>
+          <p className="text-xs text-slate-400">Copernicus Sentinel-1 / Sentinel-2 &bull; Space Technology</p>
         </div>
 
         <div className="flex items-center space-x-2">

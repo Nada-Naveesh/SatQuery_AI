@@ -3,15 +3,25 @@ import io
 import json
 import time
 import uuid
+import hashlib
 import logging
+import numpy as np
 from collections import OrderedDict, deque
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Query, BackgroundTasks, Response, Request
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Query, BackgroundTasks, Response, Request, Body
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+try:
+    import tifffile
+    HAS_TIFFFILE = True
+except ImportError:
+    tifffile = None
+    HAS_TIFFFILE = False
 
 from backend.app.config import settings
 from backend.app.schemas import (
@@ -20,9 +30,27 @@ from backend.app.schemas import (
     InputSummary
 )
 from backend.app.validators import validate_upload_files
-from backend.app.utils.image_io import load_image_from_bytes, load_image_from_path, extract_raster_metadata
+from backend.app.utils.image_io import (
+    load_image_from_bytes,
+    load_image_from_path,
+    extract_raster_metadata,
+    extract_optical_sar_from_package,
+    check_spatial_compatibility,
+)
 from backend.app.utils.geo_utils import detect_modality_heuristics
-from backend.app.utils.report_generator import generate_mission_pdf_report
+from backend.app.utils.report_generator import (
+    generate_mission_pdf_report,
+    generate_evidence_investigation_pdf,
+)
+from backend.app.evidence.pipeline import (
+    run_evidence_investigation,
+    load_persisted_investigation,
+)
+from backend.app.evidence.demo_packages import (
+    list_verified_demo_cases,
+    load_verified_demo_case,
+)
+from backend.app.evidence.schemas import InvestigationPackage
 from backend.app.agent.controller import controller
 from backend.app.agent.registry import registry
 from backend.app.services.catalog_service import catalog_service
@@ -39,7 +67,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="Interactive Vision-Language Assistant for Multimodal Remote Sensing (SIH 2026 PS 26167)"
+    description="Interactive Vision-Language Assistant for Multimodal Remote Sensing"
 )
 
 # Restrict CORS to configured origins (avoid wildcard with allow_credentials=True)
@@ -126,11 +154,13 @@ def get_all_scenarios() -> List[DemoScenario]:
     """
     scenarios: List[DemoScenario] = []
 
-    # 1. Primary: 3 Verified Demo Packages in backend/demo_data/
+    # 1. Primary: Verified Demo Packages in backend/demo_data/ (excluding deprecated gudlavalleru preset)
     demo_pkg_dir = settings.ROOT_DIR / "backend" / "demo_data"
     if demo_pkg_dir.exists():
         for pkg in sorted(demo_pkg_dir.iterdir()):
             if pkg.is_dir():
+                if pkg.name == "gudlavalleru_urban_growth":
+                    continue
                 s_file = pkg / "scenario.json"
                 if s_file.exists():
                     try:
@@ -158,6 +188,27 @@ def get_all_scenarios() -> List[DemoScenario]:
                         ))
                     except Exception as err:
                         print(f"Warning: Failed to load demo package {pkg.name}: {err}")
+
+    # Verified Sentinel-2 Amaravati Capital Corridor multi-year scenario (replaces legacy urban preset)
+    scenarios.append(DemoScenario(
+        id="amaravati_corridor_growth",
+        title="Amaravati Capital Corridor Development (Sentinel-2 2025 vs 2026)",
+        category="Bi-Temporal Change Analysis (CDVQA)",
+        description="Verified Copernicus Sentinel-2 L2A pair over Amaravati Capital Region, AP (Tile 44QMD, 2025-08-12 vs 2026-09-01).",
+        default_query="What major urban and land-cover changes occurred in Amaravati between 2025 and 2026?",
+        image_paths=["/static/thumbs/amaravati_s2_2025.jpg", "/static/thumbs/amaravati_s2_2026.jpg"],
+        input_type="bitemporal_pair",
+        sensor="Sentinel-2 Level-2A (MSI)",
+        date="2025-08-12 (T1) vs 2026-09-01 (T2)",
+        area="Amaravati Capital Region, Andhra Pradesh, India",
+        resolution="10 m GSD",
+        crs="EPSG:4326",
+        suggested_queries=[
+            "What major urban and land-cover changes occurred in Amaravati between 2025 and 2026?",
+            "How much vegetation and built-up area changed along the Krishna riverfront?"
+        ],
+        real_data_source="Copernicus Sentinel-2 L2A Archive (Tile: 44QMD)"
+    ))
 
     # 2. Secondary: Pre-existing scenarios under data/demo_scenarios/
     demo_dir = settings.DEMO_SCENARIOS_DIR
@@ -297,7 +348,6 @@ def health_check():
         "analysis_engine": "ready",
         "project": settings.PROJECT_NAME,
         "version": settings.VERSION,
-        "ps_id": settings.SIH_PS_ID,
         "organization": settings.ORGANIZATION,
         "device": settings.DEVICE,
         "registered_tools": registry.list_tools(),
@@ -362,6 +412,8 @@ def list_demo_packages():
     if demo_dir.exists():
         for pkg in sorted(demo_dir.iterdir()):
             if pkg.is_dir():
+                if pkg.name == "gudlavalleru_urban_growth":
+                    continue
                 s_file = pkg / "scenario.json"
                 st_file = pkg / "statistics.json"
                 q_file = pkg / "quality.json"
@@ -421,12 +473,6 @@ def get_analysis_output(trace_id: str):
 
 
 AOI_REGISTRY = {
-    "gudlavalleru": {
-        "aoi": "gudlavalleru",
-        "display_name": "Gudlavalleru, Andhra Pradesh, India",
-        "center": {"lat": 16.02, "lon": 80.70},
-        "bbox": [15.97, 80.65, 16.07, 80.75]
-    },
     "vijayawada": {
         "aoi": "vijayawada",
         "display_name": "Vijayawada, Krishna District, Andhra Pradesh, India",
@@ -643,23 +689,25 @@ def get_catalog_scene(scene_id: str):
 @app.get("/api/copernicus/scenes")
 @app.get("/api/v1/copernicus/scenes")
 def search_copernicus_scenes(
-    aoi_name: Optional[str] = Query("Gudlavalleru", description="Location name or place"),
+    aoi_name: Optional[str] = Query("Vijayawada", description="Location name or place"),
     bbox: Optional[str] = Query(None, description="Comma-separated bbox [min_lat, min_lon, max_lat, max_lon] or [min_lon, min_lat, max_lon, max_lat]"),
     date_from: Optional[str] = Query(None, description="Start date YYYY-MM-DD"),
     date_to: Optional[str] = Query(None, description="End date YYYY-MM-DD"),
+    year: Optional[int] = Query(None, description="Archive year (Sentinel-1 >= 2014, Sentinel-2 >= 2015)"),
+    satellite: Optional[str] = Query("sentinel-2", description="Satellite mission: sentinel-2 or sentinel-1"),
     max_cloud: float = Query(30.0, description="Max cloud cover percentage"),
     limit: int = Query(10, description="Max scenes to return")
 ):
     """
     Automatic scene fetching from Copernicus Data Space Ecosystem.
-    Searches Sentinel-2 L2A optical scenes matching location, date, and cloud cover.
+    When year or satellite is explicitly provided, queries authentic Copernicus STAC archives
+    without silently substituting unrelated years or locations.
     """
     parsed_bbox = None
     if bbox:
         try:
             raw_parts = [float(x.strip()) for x in bbox.split(",") if x.strip()]
             if len(raw_parts) == 4:
-                # If passed as [min_lon, min_lat, max_lon, max_lat] with lon > lat (e.g. India lon ~80, lat ~16)
                 if raw_parts[0] > raw_parts[1] and raw_parts[0] > 45.0:
                     parsed_bbox = [raw_parts[1], raw_parts[0], raw_parts[3], raw_parts[2]]
                 else:
@@ -667,14 +715,153 @@ def search_copernicus_scenes(
         except Exception:
             parsed_bbox = None
 
+    target_name = aoi_name or "Vijayawada"
+    if year is not None or (satellite and satellite.lower() in ("sentinel-1", "s1", "sar")):
+        if parsed_bbox is not None:
+            stac_bbox = [parsed_bbox[1], parsed_bbox[0], parsed_bbox[3], parsed_bbox[2]]
+        else:
+            disp_name, g_bbox, _ = copernicus_service.geocode_place(target_name)
+            stac_bbox = [g_bbox[1], g_bbox[0], g_bbox[3], g_bbox[2]]
+            target_name = disp_name
+        return copernicus_provider.search_historical_scenes(
+            aoi_name=target_name,
+            bbox=stac_bbox,
+            satellite=satellite or "sentinel-2",
+            year=year,
+            date_from=date_from,
+            date_to=date_to,
+            max_cloud=max_cloud,
+            limit=limit,
+        ).model_dump()
+
     return copernicus_service.search_scenes(
-        aoi_name=aoi_name or "Gudlavalleru",
+        aoi_name=target_name,
         bbox=parsed_bbox,
         date_from=date_from,
         date_to=date_to,
         max_cloud=max_cloud,
         limit=limit
     )
+
+
+@app.get("/api/copernicus/historical")
+@app.get("/api/v1/copernicus/historical")
+def search_historical_copernicus_scenes(
+    location: str = Query(..., description="Location name or coordinate string"),
+    year: int = Query(..., description="Target year (Sentinel-1 >= 2014, Sentinel-2 >= 2015)"),
+    satellite: str = Query("sentinel-2", description="Satellite: sentinel-1 or sentinel-2"),
+    max_cloud: float = Query(30.0, description="Max cloud cover percentage for Sentinel-2"),
+    limit: int = Query(10, ge=1, le=25),
+):
+    """Queries live Copernicus STAC catalog for real Sentinel-1 / Sentinel-2 scenes by location and year."""
+    loc_clean = (location or "").strip()
+    if not loc_clean:
+        raise HTTPException(status_code=400, detail="Location is required for historical satellite search.")
+
+    loc_res = location_service.search_location(loc_clean)
+    # location_service returns bbox as [min_lon, min_lat, max_lon, max_lat]
+    stac_bbox = loc_res.get("bbox")
+    if not stac_bbox or len(stac_bbox) != 4:
+        disp, g_bbox, _ = copernicus_service.geocode_place(loc_clean)
+        stac_bbox = [g_bbox[1], g_bbox[0], g_bbox[3], g_bbox[2]]
+        display_loc = disp
+    else:
+        display_loc = loc_res.get("display_name") or loc_clean
+
+    res = copernicus_provider.search_historical_scenes(
+        aoi_name=display_loc,
+        bbox=stac_bbox,
+        satellite=satellite,
+        year=year,
+        max_cloud=max_cloud,
+        limit=limit,
+    )
+    return res.model_dump()
+
+
+@app.get("/api/copernicus/historical/compare")
+@app.get("/api/v1/copernicus/historical/compare")
+def compare_historical_copernicus_years(
+    location: str = Query(..., description="Geographical location"),
+    t1_year: int = Query(..., description="Earlier year T1"),
+    t2_year: int = Query(..., description="Later year T2"),
+    satellite: str = Query("sentinel-2", description="Satellite: sentinel-1 or sentinel-2"),
+    max_cloud: float = Query(30.0, description="Max cloud cover percentage"),
+    limit: int = Query(5, ge=1, le=15),
+):
+    """Fetches authentic T1 and T2 historical Copernicus metadata and validates spatial footprint compatibility."""
+    loc_clean = (location or "").strip()
+    if not loc_clean:
+        raise HTTPException(status_code=400, detail="Location is required for historical comparison.")
+
+    loc_res = location_service.search_location(loc_clean)
+    stac_bbox = loc_res.get("bbox")
+    if not stac_bbox or len(stac_bbox) != 4:
+        disp, g_bbox, _ = copernicus_service.geocode_place(loc_clean)
+        stac_bbox = [g_bbox[1], g_bbox[0], g_bbox[3], g_bbox[2]]
+        display_loc = disp
+    else:
+        display_loc = loc_res.get("display_name") or loc_clean
+
+    return copernicus_provider.compare_historical_periods(
+        aoi_name=display_loc,
+        bbox=stac_bbox,
+        satellite=satellite,
+        t1_year=t1_year,
+        t2_year=t2_year,
+        max_cloud=max_cloud,
+        limit=limit,
+    )
+
+
+class LoadPairRequest(BaseModel):
+    t1_scene_id: str = Field(..., description="Earlier T1 scene identifier")
+    t1_date: str = Field(..., description="Earlier T1 acquisition date YYYY-MM-DD")
+    t2_scene_id: str = Field(..., description="Later T2 scene identifier")
+    t2_date: str = Field(..., description="Later T2 acquisition date YYYY-MM-DD")
+    bbox: List[float] = Field(..., description="Common bbox [min_lon, min_lat, max_lon, max_lat]")
+    t1_bbox: Optional[List[float]] = None
+    t2_bbox: Optional[List[float]] = None
+    satellite: str = "sentinel-2"
+    aoi_name: str = "Selected AOI"
+
+
+@app.post("/api/copernicus/load-pair")
+@app.post("/api/v1/copernicus/load-pair")
+def load_copernicus_bitemporal_pair(req: LoadPairRequest = Body(...)):
+    """
+    Retrieves, validates, co-registers, and aligns actual T1 & T2 satellite rasters
+    prior to running BiTemporalChangeTool. Never substitutes thumbnails or reversed dates.
+    """
+    result = copernicus_provider.load_pair_for_comparison(
+        t1_scene_id=req.t1_scene_id,
+        t1_date=req.t1_date,
+        t2_scene_id=req.t2_scene_id,
+        t2_date=req.t2_date,
+        bbox=req.bbox,
+        t1_bbox=req.t1_bbox,
+        t2_bbox=req.t2_bbox,
+        satellite=req.satellite,
+        aoi_name=req.aoi_name,
+    )
+    status_code = int(result.get("http_status", 200))
+    return JSONResponse(status_code=status_code, content=result)
+
+
+@app.get("/api/copernicus/pair-preview/{pair_id}/{slot}")
+@app.get("/api/v1/copernicus/pair-preview/{pair_id}/{slot}")
+def get_loaded_pair_preview(pair_id: str, slot: str):
+    """Serves contrast-stretched true-color PNG preview rendered from the loaded raster TIFF."""
+    if slot not in ("t1", "t2"):
+        raise HTTPException(status_code=400, detail="Slot must be 't1' or 't2'.")
+    pair_rec = copernicus_provider.get_loaded_pair(pair_id)
+    if not pair_rec:
+        raise HTTPException(status_code=404, detail="Loaded raster pair not found.")
+    preview_key = "t1_preview_path" if slot == "t1" else "t2_preview_path"
+    p = Path(pair_rec.get(preview_key, ""))
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="Pair preview image not found.")
+    return FileResponse(str(p), media_type="image/png")
 
 
 @app.get("/api/traces/{trace_id}")
@@ -735,11 +922,14 @@ async def analyze_remote_sensing_query(
     task_hint: Optional[str] = Form("auto"),
     scenario_id: Optional[str] = Form(None),
     scene_ids: Optional[str] = Form(None),
+    loaded_pair_id: Optional[str] = Form(None),
     analysis_mode: Optional[str] = Form(None),
     input_mode: Optional[str] = Form(None),
     session_trace_id: Optional[str] = Form(None),
     aoi_bbox: Optional[str] = Form(None),
-    files: Optional[List[UploadFile]] = File(None)
+    files: Optional[List[UploadFile]] = File(None),
+    t1_file: Optional[UploadFile] = File(None),
+    t2_file: Optional[UploadFile] = File(None),
 ):
     """
     Primary agentic remote-sensing query endpoint.
@@ -788,8 +978,53 @@ async def analyze_remote_sensing_query(
         else:
             resolved_scene_ids = [scenario_id.strip()]
 
+    # 0. Handle pre-loaded & aligned Sentinel-2 / Sentinel-1 Copernicus pair
+    if loaded_pair_id:
+        pair_rec = copernicus_provider.get_loaded_pair(loaded_pair_id)
+        if not pair_rec:
+            raise HTTPException(
+                status_code=404,
+                detail="Loaded Copernicus raster pair expired or not found. Click 'Load Both Scenes' again."
+            )
+        p1 = Path(pair_rec["t1_raster_path"])
+        p2 = Path(pair_rec["t2_raster_path"])
+        if not p1.exists() or not p2.exists():
+            raise HTTPException(
+                status_code=404,
+                detail="Cached raster GeoTIFFs missing on disk. Click 'Load Both Scenes' again."
+            )
+        if HAS_TIFFFILE:
+            arr1 = tifffile.imread(str(p1))
+            arr2 = tifffile.imread(str(p2))
+        else:
+            arr1, _ = load_image_from_path(p1)
+            arr2, _ = load_image_from_path(p2)
+
+        raw_images = [arr1, arr2]
+        filenames = [f"{pair_rec['t1_scene_id']}.tif", f"{pair_rec['t2_scene_id']}.tif"]
+        sat_str = str(pair_rec.get("satellite", "sentinel-2")).lower()
+        mod = "sar_radar" if "1" in sat_str else "optical_multispectral"
+        modalities = [mod, mod]
+        scenario_meta = {
+            "sensor": "Sentinel-1 GRD SAR" if "1" in sat_str else "Sentinel-2 L2A MSI",
+            "area": pair_rec.get("aoi_name", "Copernicus AOI"),
+            "resolution": f"{pair_rec.get('resolution_m', 10.0)} m GSD",
+            "resolution_m": float(pair_rec.get("resolution_m", 10.0)),
+            "crs": pair_rec.get("crs", "EPSG:4326"),
+            "date1": pair_rec["t1_date"],
+            "date2": pair_rec["t2_date"],
+            "real_data_source": "Copernicus Data Space Ecosystem (Aligned Multi-Band Rasters)",
+            "is_georeferenced": True,
+            "location_available": True,
+            "location_label": pair_rec.get("aoi_name", "Copernicus AOI"),
+            "center": pair_rec.get("center"),
+            "bbox": pair_rec.get("bbox"),
+            "metadata_source": "Copernicus Process API / Verified GeoTIFF Pair",
+        }
+        task_hint = "change_detection"
+
     # 1. Handle scenario or scene ID(s)
-    if resolved_scene_ids:
+    elif resolved_scene_ids:
         # Check if single ID matches a known multi-image scenario/demo package
         is_known_scenario = (
             len(resolved_scene_ids) == 1 and (
@@ -805,6 +1040,12 @@ async def analyze_remote_sensing_query(
                 for sid in resolved_scene_ids
             ]
         if not is_known_scenario and all(cs is not None for cs in catalog_scenes):
+            # Enforce chronological ordering (T1 Baseline earlier <= T2 Follow-up later)
+            if len(catalog_scenes) >= 2:
+                catalog_scenes = sorted(
+                    catalog_scenes,
+                    key=lambda c: str(c.get("date") or c.get("acquisition_date") or "9999-99-99")[:10]
+                )
             for cs in catalog_scenes:
                 rel_path = cs.get("path_rgb") or cs.get("file_path") or cs.get("path_all_bands")
                 target_fpath = None
@@ -846,17 +1087,37 @@ async def analyze_remote_sensing_query(
                         detail=f"Satellite raster data file for scene '{cs.get('id') or cs.get('scene_id')}' not found on disk."
                     )
                 
-                arr, _ = load_image_from_path(target_fpath)
+                if target_fpath.suffix.lower() in (".tif", ".tiff") and HAS_TIFFFILE:
+                    try:
+                        arr = tifffile.imread(str(target_fpath))
+                        if arr.ndim == 3 and arr.shape[0] in (1, 2, 3, 4, 8) and arr.shape[0] < arr.shape[1]:
+                            arr = np.transpose(arr, (1, 2, 0))
+                    except Exception:
+                        arr, _ = load_image_from_path(target_fpath)
+                else:
+                    arr, _ = load_image_from_path(target_fpath)
                 raw_images.append(arr)
                 filenames.append(target_fpath.name)
                 modalities.append(detect_modality_heuristics(target_fpath.name, arr.shape[2] if arr.ndim == 3 else 1, arr))
 
+            sc_bbox = catalog_scenes[0].get("bbox")
+            sc_coords = catalog_scenes[0].get("coordinates")
+            center_obj = {"lat": float(sc_coords[0]), "lon": float(sc_coords[1])} if isinstance(sc_coords, list) and len(sc_coords) >= 2 else None
             scenario_meta = {
                 "sensor": catalog_scenes[0].get("sensor", "Sentinel-2"),
-                "area": catalog_scenes[0].get("aoi", "Copernicus Target AOI"),
+                "area": catalog_scenes[0].get("aoi", "Verified Satellite Archive"),
                 "resolution": f"{catalog_scenes[0].get('resolution_m', 10)} m GSD",
+                "resolution_m": float(catalog_scenes[0].get("resolution_m", 10.0) or 10.0),
                 "crs": catalog_scenes[0].get("crs", "EPSG:4326"),
-                "real_data_source": catalog_scenes[0].get("real_data_source") or catalog_scenes[0].get("source") or "Copernicus Sentinel-2 L2A BOA Reflectance"
+                "date1": str(catalog_scenes[0].get("date") or catalog_scenes[0].get("acquisition_date") or "2025"),
+                "date2": str(catalog_scenes[-1].get("date") or catalog_scenes[-1].get("acquisition_date") or "2026"),
+                "real_data_source": catalog_scenes[0].get("real_data_source") or catalog_scenes[0].get("source") or "Copernicus Sentinel-2 L2A BOA Reflectance",
+                "is_georeferenced": True,
+                "location_available": bool(center_obj or sc_bbox),
+                "location_label": catalog_scenes[0].get("aoi"),
+                "center": center_obj,
+                "bbox": sc_bbox,
+                "metadata_source": "Catalog Scene Metadata",
             }
 
             if len(raw_images) >= 2 and (analysis_mode == "change" or task_hint == "auto"):
@@ -893,6 +1154,15 @@ async def analyze_remote_sensing_query(
                 raise HTTPException(status_code=404, detail=f"Scenario or scene '{target_scenario_id}' not found.")
             
             scenario_meta = scenario.model_dump()
+            if target_scenario_id == "amaravati_corridor_growth":
+                scenario_meta.update({
+                    "is_georeferenced": True,
+                    "location_available": True,
+                    "location_label": "Amaravati Capital Region, Andhra Pradesh, India",
+                    "center": {"lat": 16.54, "lon": 80.51},
+                    "bbox": [80.45, 16.48, 80.58, 16.60],
+                    "metadata_source": "Copernicus Sentinel-2 Catalog Metadata",
+                })
             demo_pkg_cand = settings.ROOT_DIR / "backend" / "demo_data" / target_scenario_id
             if demo_pkg_cand.exists():
                 s_dir = demo_pkg_cand
@@ -918,8 +1188,24 @@ async def analyze_remote_sensing_query(
             else:
                 for rel_path in scenario.image_paths:
                     fname = os.path.basename(rel_path)
-                    disk_path = settings.SAMPLES_DIR / fname
-                    if not disk_path.exists():
+                    disk_path = None
+                    for cand in [
+                        settings.SAMPLES_DIR / fname,
+                        settings.THUMBS_DIR / fname,
+                        settings.ROOT_DIR / rel_path.lstrip("/\\"),
+                        settings.STATIC_DIR / fname,
+                    ]:
+                        if cand.exists():
+                            disk_path = cand
+                            break
+                    if target_scenario_id == "amaravati_corridor_growth":
+                        amr_t1 = settings.DATA_DIR / "andhra_pradesh" / "amaravati" / "s2_2025_08_12" / "rgb_512.tif"
+                        amr_t2 = settings.DATA_DIR / "andhra_pradesh" / "amaravati" / "s2_2026_09_01" / "rgb_512.tif"
+                        if "2025" in fname and amr_t1.exists():
+                            disk_path = amr_t1
+                        elif "2026" in fname and amr_t2.exists():
+                            disk_path = amr_t2
+                    if not disk_path or not disk_path.exists():
                         raise HTTPException(status_code=404, detail=f"Sample file missing: {fname}")
                     with open(disk_path, "rb") as f:
                         content = f.read()
@@ -947,38 +1233,96 @@ async def analyze_remote_sensing_query(
 
     # 3. Handle user custom upload flow
     else:
-        if not files or len(files) == 0:
+        upload_list: List[UploadFile] = []
+        if t1_file is not None or t2_file is not None:
+            if t1_file is not None:
+                upload_list.append(t1_file)
+            if t2_file is not None:
+                upload_list.append(t2_file)
+        if files:
+            for uf in files:
+                if uf is not None and uf not in upload_list:
+                    upload_list.append(uf)
+
+        if not upload_list or len(upload_list) == 0:
             raise HTTPException(
                 status_code=400,
                 detail="Must upload 1 or 2 satellite images (GeoTIFF / PNG / WEBP / JPEG), select a pre-configured scenario/scene, or provide an active session_trace_id."
             )
-        validated_files = await validate_upload_files(files)
-        has_geo_meta = False
-        detected_crs = "EPSG:4326"
-        detected_res = 10.0
-        for content, fname in validated_files:
+        validated_files = await validate_upload_files(upload_list)
+        mode_norm = (input_mode or "auto").strip().lower()
+
+        if mode_norm in ("single_optical", "single_sar") and len(validated_files) != 1:
+            raise HTTPException(status_code=400, detail=f"{mode_norm.replace('_', ' ').title()} mode requires exactly 1 uploaded image.")
+
+        if mode_norm in ("bi_temporal_pair", "bitemporal_pair", "temporal_change"):
+            if len(validated_files) != 2:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Bi-Temporal Pair mode requires exactly 2 images: T1 (Earlier Date) and T2 (Later Date)."
+                )
+            h1 = hashlib.sha256(validated_files[0][0]).hexdigest()
+            h2 = hashlib.sha256(validated_files[1][0]).hexdigest()
+            if h1 == h2:
+                raise HTTPException(
+                    status_code=400,
+                    detail="T1 (Earlier) and T2 (Later) cannot be the identical image file. Please upload two different dates."
+                )
+
+        if mode_norm in ("optical_sar_pair", "optical_sar_fusion") and len(validated_files) == 1:
+            content, fname = validated_files[0]
             try:
-                arr, _ = load_image_from_bytes(content, filename=fname)
+                opt_arr, sar_arr = extract_optical_sar_from_package(content, filename=fname)
             except ValueError as err:
-                raise HTTPException(status_code=400, detail=f"Invalid or corrupted image '{fname}': {err}")
+                raise HTTPException(status_code=400, detail=str(err))
             rmeta = extract_raster_metadata(content, filename=fname)
-            if rmeta.get("is_georeferenced"):
-                has_geo_meta = True
-                if rmeta.get("crs"):
-                    detected_crs = str(rmeta["crs"])
-                if rmeta.get("resolution_m"):
-                    detected_res = float(rmeta["resolution_m"])
-            raw_images.append(arr)
-            filenames.append(fname)
-            modalities.append(detect_modality_heuristics(fname, arr.shape[2] if arr.ndim == 3 else 1, arr))
+            raw_images = [opt_arr, sar_arr]
+            filenames = [f"{fname}#optical", f"{fname}#sar"]
+            modalities = ["optical_multispectral", "sar_radar"]
+            meta_list = [rmeta, rmeta]
+        else:
+            meta_list = []
+            for content, fname in validated_files:
+                try:
+                    arr, _ = load_image_from_bytes(content, filename=fname, preserve_multiband=True)
+                except ValueError as err:
+                    raise HTTPException(status_code=400, detail=f"Invalid or corrupted image '{fname}': {err}")
+                rmeta = extract_raster_metadata(content, filename=fname)
+                raw_images.append(arr)
+                filenames.append(fname)
+                modalities.append(detect_modality_heuristics(fname, arr.shape[2] if arr.ndim == 3 else 1, arr))
+                meta_list.append(rmeta)
+
+        if mode_norm in ("bi_temporal_pair", "bitemporal_pair", "temporal_change") and len(raw_images) == 2:
+            if np.array_equal(raw_images[0], raw_images[1]):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Uploaded T1 and T2 images have identical pixel values. Upload two distinct satellite acquisitions."
+                )
+            compat = check_spatial_compatibility(
+                meta_list[0], meta_list[1], raw_images[0].shape, raw_images[1].shape
+            )
+            if not compat["compatible"]:
+                raise HTTPException(status_code=400, detail=compat["reason"])
+
+        primary_meta = next((m for m in meta_list if m.get("location_available")), meta_list[0])
+        has_geo_meta = any(bool(m.get("is_georeferenced")) for m in meta_list)
+        loc_avail = bool(primary_meta.get("location_available", False))
+        detected_crs = primary_meta.get("crs") or ("EPSG:4326" if has_geo_meta else "Unreferenced")
+        detected_res = primary_meta.get("resolution_m") if has_geo_meta else None
 
         scenario_meta = {
             "sensor": "User Uploaded Satellite Sensor",
             "real_data_source": "User Uploaded Satellite Scene",
-            "area": "Operator Region of Interest",
+            "area": primary_meta.get("location_label") if loc_avail else "Location metadata unavailable",
             "crs": detected_crs,
             "resolution_m": detected_res,
             "is_georeferenced": has_geo_meta,
+            "location_available": loc_avail,
+            "location_label": primary_meta.get("location_label", "Location metadata unavailable"),
+            "center": primary_meta.get("center"),
+            "bbox": primary_meta.get("bbox"),
+            "metadata_source": primary_meta.get("metadata_source", "none"),
         }
 
     # Ensure valid imagery was resolved
@@ -1011,16 +1355,22 @@ async def analyze_remote_sensing_query(
         scenario_meta=scenario_meta
     )
 
-    # Save session trace & images in bounded LRU cache for PDF report generation
+    # Save session trace & true-color uint8 previews in LRU cache for PDF report generation
+    from backend.app.processing import load_raster_scene as _lrs
+    def _to_preview_rgb(arr_in: np.ndarray) -> np.ndarray:
+        if arr_in.dtype == np.uint8 and arr_in.ndim == 3 and arr_in.shape[2] == 3:
+            return arr_in
+        return _lrs(arr_in).true_color
+
     trace_id = response.execution_trace.trace_id
-    comp_image = raw_images[1] if len(raw_images) > 1 else None
+    comp_image = _to_preview_rgb(raw_images[1]) if len(raw_images) > 1 else None
     _store_session_trace(trace_id, {
         "query": query,
         "detected_task": response.detected_task,
         "analysis_result": response.result.model_dump(),
         "execution_trace": response.execution_trace.model_dump(),
         "input_summary": response.input_summary.model_dump(),
-        "base_image": raw_images[0],
+        "base_image": _to_preview_rgb(raw_images[0]),
         "comparison_image": comp_image,
         "evidence_overlay_b64": response.result.visual_evidence.overlay_base64 if response.result.visual_evidence else None
     })
@@ -1051,11 +1401,14 @@ async def analyze_remote_sensing_query_alias(
     task_hint: Optional[str] = Form("auto"),
     scenario_id: Optional[str] = Form(None),
     scene_ids: Optional[str] = Form(None),
+    loaded_pair_id: Optional[str] = Form(None),
     analysis_mode: Optional[str] = Form(None),
     input_mode: Optional[str] = Form(None),
     session_trace_id: Optional[str] = Form(None),
     aoi_bbox: Optional[str] = Form(None),
-    files: Optional[List[UploadFile]] = File(None)
+    files: Optional[List[UploadFile]] = File(None),
+    t1_file: Optional[UploadFile] = File(None),
+    t2_file: Optional[UploadFile] = File(None),
 ):
     """Alias for /api/v1/analyze supporting all parameter combinations."""
     return await analyze_remote_sensing_query(
@@ -1063,11 +1416,14 @@ async def analyze_remote_sensing_query_alias(
         task_hint=task_hint if isinstance(task_hint, str) else "auto",
         scenario_id=scenario_id if isinstance(scenario_id, str) else None,
         scene_ids=scene_ids if isinstance(scene_ids, str) else None,
+        loaded_pair_id=loaded_pair_id if isinstance(loaded_pair_id, str) else None,
         analysis_mode=analysis_mode if isinstance(analysis_mode, str) else None,
         input_mode=input_mode if isinstance(input_mode, str) else None,
         session_trace_id=session_trace_id if isinstance(session_trace_id, str) else None,
         aoi_bbox=aoi_bbox if isinstance(aoi_bbox, str) else None,
-        files=files
+        files=files,
+        t1_file=t1_file,
+        t2_file=t2_file,
     )
 
 
@@ -1116,7 +1472,7 @@ def get_real_reference_image(session: Dict[str, Any]) -> Optional[bytes]:
 
     loc_mapping = [
         (["rasuwa", "nepal", "bhote"], "rasuwa_s2_2025.jpg"),
-        (["gudlavalleru", "gvl"], "gudlavalleru_s2_2025.jpg"),
+        (["amaravati", "amr"], "amaravati_s2_2025.jpg"),
         (["ganguru"], "ganguru_s2_2025.jpg"),
         (["visakhapatnam", "vizag", "port"], "visakhapatnam_s2_2025.jpg"),
         (["kankipadu"], "kankipadu_s2_2025.jpg"),
@@ -1312,7 +1668,7 @@ async def start_analysis_job(
             query=query,
             scene_id_1=scene_id_1,
             scene_id_2=scene_id_2,
-            location_name=location_name or "Gudlavalleru",
+            location_name=location_name or "Vijayawada",
             raw_images=None,
             is_georeferenced=True,
             resolution_m=resolution_m,
@@ -1443,6 +1799,193 @@ def get_analysis_report_endpoint(job_id: str):
         media_type="application/pdf",
         filename=pdf_filename
     )
+
+
+# ==============================================================================
+# SATQUERY AI v2 — EVIDENCE-FIRST SCIENTIFIC INVESTIGATION ENDPOINTS
+# ==============================================================================
+
+@app.get("/api/v2/demo-investigations", tags=["Evidence Investigation v2"])
+def get_verified_demo_investigations():
+    """Lists pre-cached genuine ESA Sentinel-2 + Sentinel-1 investigation cases."""
+    return {"cases": list_verified_demo_cases()}
+
+
+@app.post("/api/v2/investigate", response_model=InvestigationPackage, tags=["Evidence Investigation v2"])
+async def run_v2_evidence_investigation(
+    query: str = Form("Verify surface water expansion and land-cover change with supporting evidence."),
+    demo_case_id: Optional[str] = Form(None),
+    loaded_pair_id: Optional[str] = Form(None),
+    aoi_bbox: Optional[str] = Form(None),
+    date1: Optional[str] = Form(None),
+    date2: Optional[str] = Form(None),
+    sensor: Optional[str] = Form(None),
+    t1_file: Optional[UploadFile] = File(None),
+    t2_file: Optional[UploadFile] = File(None),
+    sar_pre_file: Optional[UploadFile] = File(None),
+    sar_post_file: Optional[UploadFile] = File(None),
+):
+    """
+    Executes the full Evidence-First Satellite Intelligence pipeline:
+    Data Provenance -> Quality Gate -> FFT Co-Registration -> Spectral/SAR Indices ->
+    Change Detection -> 7-Check Falsification & SAR Corroboration -> Measurement Math ->
+    Transparent Evidence Strength -> Claim-to-Evidence Ledger.
+    """
+    crop_norm = None
+    if aoi_bbox:
+        try:
+            vals = json.loads(aoi_bbox) if aoi_bbox.strip().startswith("[") else [float(x) for x in aoi_bbox.split(",")]
+            if len(vals) == 4:
+                crop_norm = [float(v) for v in vals]
+        except Exception:
+            crop_norm = None
+
+    sar_pre = sar_post = sar_b1 = sar_b2 = None
+    sar_m1 = sar_m2 = None
+
+    if demo_case_id:
+        demo = load_verified_demo_case(demo_case_id.strip())
+        if not demo:
+            raise HTTPException(status_code=404, detail=f"Verified demo case '{demo_case_id}' not found.")
+        spec = demo["spec"]
+        arr1, arr2 = demo["arr1"], demo["arr2"]
+        b1, b2 = demo["b1"], demo["b2"]
+        fn1, fn2 = demo["fn1"], demo["fn2"]
+        m1, m2 = spec["t1_optical"], spec["t2_optical"]
+        sar_pre, sar_post = demo["sar_pre"], demo["sar_post"]
+        sar_b1, sar_b2 = demo["sar_b1"], demo["sar_b2"]
+        sar_m1, sar_m2 = spec.get("sar_pre"), spec.get("sar_post")
+        use_case = spec.get("category", "flood_verification")
+
+    elif loaded_pair_id:
+        pair_rec = copernicus_provider.get_loaded_pair(loaded_pair_id.strip())
+        if not pair_rec:
+            raise HTTPException(status_code=404, detail="Loaded Copernicus pair expired or not found.")
+        p1, p2 = Path(pair_rec["t1_raster_path"]), Path(pair_rec["t2_raster_path"])
+        if not p1.exists() or not p2.exists():
+            raise HTTPException(status_code=404, detail="Cached GeoTIFF files missing on disk.")
+        b1, b2 = p1.read_bytes(), p2.read_bytes()
+        arr1, _ = load_image_from_bytes(b1, filename=p1.name, preserve_multiband=True)
+        arr2, _ = load_image_from_bytes(b2, filename=p2.name, preserve_multiband=True)
+        fn1, fn2 = f"{pair_rec['t1_scene_id']}.tif", f"{pair_rec['t2_scene_id']}.tif"
+        sat = str(pair_rec.get("satellite", "sentinel-2"))
+        m1 = {
+            "provider": "Copernicus Data Space Ecosystem / Open COG",
+            "mission": "Sentinel-1" if "1" in sat else "Sentinel-2",
+            "sensor": "C-SAR" if "1" in sat else "MSI",
+            "scene_id": pair_rec["t1_scene_id"],
+            "acquisition_datetime": pair_rec["t1_date"],
+            "processing_level": "GRD/RTC" if "1" in sat else "Level-2A",
+            "retrieval_source": "Copernicus Pair Loader",
+        }
+        m2 = {
+            "provider": "Copernicus Data Space Ecosystem / Open COG",
+            "mission": "Sentinel-1" if "1" in sat else "Sentinel-2",
+            "sensor": "C-SAR" if "1" in sat else "MSI",
+            "scene_id": pair_rec["t2_scene_id"],
+            "acquisition_datetime": pair_rec["t2_date"],
+            "processing_level": "GRD/RTC" if "1" in sat else "Level-2A",
+            "retrieval_source": "Copernicus Pair Loader",
+        }
+        use_case = f"live_copernicus_{sat}"
+
+    else:
+        if t1_file is None or t2_file is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide demo_case_id, loaded_pair_id, or both t1_file and t2_file uploads."
+            )
+        validated = await validate_upload_files([t1_file, t2_file])
+        (b1, fn1), (b2, fn2) = validated[0], validated[1]
+        try:
+            arr1, _ = load_image_from_bytes(b1, filename=fn1, preserve_multiband=True)
+            arr2, _ = load_image_from_bytes(b2, filename=fn2, preserve_multiband=True)
+        except ValueError as err:
+            raise HTTPException(status_code=400, detail=f"Invalid image upload: {err}")
+
+        m1 = {"acquisition_datetime": date1, "sensor": sensor, "retrieval_source": "User Upload (T1)"}
+        m2 = {"acquisition_datetime": date2, "sensor": sensor, "retrieval_source": "User Upload (T2)"}
+        use_case = "user_uploaded_investigation"
+
+        if sar_pre_file is not None and sar_post_file is not None:
+            sar_val = await validate_upload_files([sar_pre_file, sar_post_file])
+            (sar_b1, sar_fn1), (sar_b2, sar_fn2) = sar_val[0], sar_val[1]
+            sar_pre, _ = load_image_from_bytes(sar_b1, filename=sar_fn1, preserve_multiband=True)
+            sar_post, _ = load_image_from_bytes(sar_b2, filename=sar_fn2, preserve_multiband=True)
+            sar_m1 = {"sensor": "SAR", "retrieval_source": f"User SAR Upload ({sar_fn1})"}
+            sar_m2 = {"sensor": "SAR", "retrieval_source": f"User SAR Upload ({sar_fn2})"}
+
+    try:
+        pkg = run_evidence_investigation(
+            query=query.strip() or "Analyze and verify surface change.",
+            arr1=arr1,
+            arr2=arr2,
+            file1_bytes=b1,
+            file2_bytes=b2,
+            filename1=fn1,
+            filename2=fn2,
+            meta1=m1,
+            meta2=m2,
+            sar_pre=sar_pre,
+            sar_post=sar_post,
+            sar_pre_bytes=sar_b1,
+            sar_post_bytes=sar_b2,
+            sar_meta_pre=sar_m1,
+            sar_meta_post=sar_m2,
+            use_case=use_case,
+            aoi_crop=crop_norm,
+        )
+        return pkg
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/api/v2/investigations/{trace_id}", tags=["Evidence Investigation v2"])
+def get_v2_investigation(trace_id: str):
+    """Retrieves a persisted InvestigationPackage JSON record by trace_id."""
+    try:
+        data = load_persisted_investigation(trace_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trace_id format.")
+    if not data:
+        raise HTTPException(status_code=404, detail=f"Investigation '{trace_id}' not found.")
+    return data
+
+
+@app.get("/api/v2/investigations/{trace_id}/report/pdf", tags=["Evidence Investigation v2"])
+def download_v2_investigation_pdf(trace_id: str):
+    """Generates and returns the full Scientific Evidence Dossier PDF from persisted trace artifacts."""
+    try:
+        safe_tid = trace_service.validate_trace_id(trace_id)
+        pkg = load_persisted_investigation(safe_tid)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trace_id format.")
+    if not pkg:
+        raise HTTPException(status_code=404, detail=f"Investigation '{safe_tid}' not found.")
+
+    out_dir = settings.ROOT_DIR / "outputs" / safe_tid
+    t1_bytes = (out_dir / "t1.png").read_bytes() if (out_dir / "t1.png").exists() else None
+    t2_bytes = (out_dir / "t2.png").read_bytes() if (out_dir / "t2.png").exists() else None
+    ov_bytes = (out_dir / "change_overlay.png").read_bytes() if (out_dir / "change_overlay.png").exists() else None
+
+    pdf_filename = f"SatQuery_EvidenceDossier_{safe_tid}.pdf"
+    pdf_path = (settings.REPORTS_DIR / pdf_filename).resolve()
+    generate_evidence_investigation_pdf(
+        output_path=pdf_path,
+        pkg=pkg,
+        t1_bytes=t1_bytes,
+        t2_bytes=t2_bytes,
+        overlay_bytes=ov_bytes,
+    )
+    return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=pdf_filename)
+
+
+@app.get("/workbench", response_class=HTMLResponse)
+def serve_evidence_workbench_ui():
+    """Serves the Phase 7 Scientific Evidence Investigation Workbench UI."""
+    from backend.app.workbench_ui import WORKBENCH_HTML
+    return HTMLResponse(content=WORKBENCH_HTML)
+
 
 @app.get("/", response_class=HTMLResponse)
 def serve_mission_control_ui():

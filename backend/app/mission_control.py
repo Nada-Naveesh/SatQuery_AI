@@ -15,7 +15,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SatQuery AI — Autonomous Vision-Language Satellite Intelligence (SIH 2026 PS 26167)</title>
+  <title>SatQuery AI — Autonomous Vision-Language Satellite Intelligence</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -174,9 +174,9 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         <div class="min-w-0">
           <div class="flex items-center space-x-1.5 sm:space-x-2">
             <span class="font-bold text-base sm:text-lg tracking-tight bg-gradient-to-r from-white via-blue-200 to-cyan-400 bg-clip-text text-transparent truncate">SatQuery AI</span>
-            <span class="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-950 text-cyan-400 border border-blue-800 font-mono font-semibold shrink-0">PS 26167</span>
+            <span class="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-950 text-cyan-400 border border-blue-800 font-mono font-semibold shrink-0">EO Intelligence</span>
           </div>
-          <p class="text-[10px] sm:text-xs text-slate-400 truncate max-w-[210px] sm:max-w-none">ISRO / SAC &bull; Multimodal Remote Sensing Operations Assistant</p>
+          <p class="text-[10px] sm:text-xs text-slate-400 truncate max-w-[210px] sm:max-w-none">Multimodal Remote Sensing &amp; Earth Observation Assistant</p>
         </div>
       </div>
       
@@ -194,6 +194,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
           <i class="fa-solid fa-circle-question text-blue-400"></i>
           <span class="hidden sm:inline">Free Data</span>
         </button>
+        <a href="/workbench" class="inline-flex items-center space-x-1.5 bg-cyan-950 hover:bg-cyan-900 text-cyan-200 hover:text-white text-[11px] sm:text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-cyan-700 transition shadow-sm">
+          <i class="fa-solid fa-microscope text-cyan-400"></i>
+          <span>Evidence Workbench (v2)</span>
+        </a>
         <button onclick="openTraceModal()" id="headerTraceBtn" class="inline-flex items-center space-x-1.5 bg-void-850 hover:bg-void-800 text-slate-300 hover:text-white text-[11px] sm:text-xs font-medium px-2 sm:px-2.5 py-1.5 rounded-lg border border-void-700 hover:border-blue-600 transition shadow-sm">
           <i class="fa-solid fa-microchip text-blue-400"></i>
           <span class="hidden sm:inline">Trace</span>
@@ -214,7 +218,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
           <span class="w-2.5 h-2.5 rounded-full bg-crimson-500 animate-ping"></span>
           <h2 class="text-xs font-bold uppercase tracking-wider text-crimson-300 flex items-center space-x-1.5">
             <i class="fa-solid fa-circle-info text-crimson-400"></i>
-            <span>Quick Start Guide &mdash; How to Use SatQuery AI (SIH 2026 PS 26167)</span>
+            <span>Quick Start Guide &mdash; How to Use SatQuery AI</span>
           </h2>
           <span class="text-[10px] bg-crimson-950 text-crimson-400 px-2 py-0.5 rounded border border-crimson-800 font-mono">4 Modes &bull; GeoTIFF/TIFF &bull; BigEarthNet Adapted</span>
         </div>
@@ -270,7 +274,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
     <div class="flex flex-wrap gap-2 border-b border-void-800 pb-2" role="tablist">
       <button type="button" role="tab" aria-selected="true" onclick="switchMainTab('upload_analyze')" id="navTabUpload" class="px-4 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-crimson-600 text-white shadow-md shadow-crimson-900/30">
         <i class="fa-solid fa-cloud-arrow-up"></i>
-        <span>Upload &amp; Analyze (Core PS 26167)</span>
+        <span>Upload &amp; Analyze</span>
       </button>
       <button type="button" role="tab" aria-selected="false" onclick="switchMainTab('copernicus_aoi')" id="navTabCopernicus" class="px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 bg-void-900 text-slate-400 hover:text-white border border-void-800 hover:border-void-700">
         <i class="fa-solid fa-satellite"></i>
@@ -354,16 +358,72 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
               <i class="fa-solid fa-file-arrow-up text-blue-400"></i>
               <span>Upload Imagery Files</span>
             </span>
-            <span class="text-[10px] text-emerald-400 font-mono bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-900">All Formats &bull; GeoTIFF &amp; WebP</span>
+            <div class="flex items-center space-x-1.5">
+              <button type="button" id="clearFilesBtn" onclick="clearUploadedFiles()" class="hidden text-[10px] text-slate-300 hover:text-white bg-void-850 hover:bg-void-800 px-2 py-0.5 rounded border border-void-700 transition">Clear</button>
+              <span class="text-[10px] text-emerald-400 font-mono bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-900">All Formats &bull; GeoTIFF &amp; WebP</span>
+            </div>
           </div>
 
-          <div class="border-2 border-dashed border-void-700 hover:border-blue-500 rounded-lg p-4 text-center cursor-pointer transition bg-void-950/60" onclick="document.getElementById('fileInput').click()">
-            <input type="file" id="fileInput" multiple accept=".tif,.tiff,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleFileSelect(event)">
-            <i class="fa-solid fa-cloud-arrow-up text-blue-400 text-2xl mb-1"></i>
-            <p class="text-xs text-slate-200 font-medium" id="uploadLabel">Click or drag &amp; drop GeoTIFF / TIFF, PNG, JPEG, or WEBP satellite imagery</p>
-            <p class="text-[10px] text-slate-400 mt-1">
-              <b>Supported Formats:</b> GeoTIFF (.tif, .tiff), PNG, JPEG, WEBP (.webp &mdash; Copernicus Browser true color exports)
-            </p>
+          <!-- Mode-Specific Dynamic Upload Slots -->
+          <div id="uploadPanelSingleOpt" class="hidden">
+            <div class="border-2 border-dashed border-void-700 hover:border-blue-500 rounded-lg p-4 text-center cursor-pointer transition bg-void-950/60" onclick="document.getElementById('fileInputSingleOpt').click()">
+              <input type="file" id="fileInputSingleOpt" accept=".tif,.tiff,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleSingleFileSelect(event, 'single_optical')">
+              <i class="fa-solid fa-sun text-amber-400 text-xl mb-1"></i>
+              <p class="text-xs text-slate-200 font-medium" id="uploadLabelSingleOpt">Upload 1 Optical Satellite Image (GeoTIFF, PNG, JPEG, WEBP)</p>
+              <p class="text-[10px] text-slate-400 mt-1">Single-scene VQA, Captioning &amp; Grounding</p>
+            </div>
+          </div>
+
+          <div id="uploadPanelSingleSar" class="hidden">
+            <div class="border-2 border-dashed border-void-700 hover:border-cyan-500 rounded-lg p-4 text-center cursor-pointer transition bg-void-950/60" onclick="document.getElementById('fileInputSingleSar').click()">
+              <input type="file" id="fileInputSingleSar" accept=".tif,.tiff,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleSingleFileSelect(event, 'single_sar')">
+              <i class="fa-solid fa-satellite-dish text-cyan-400 text-xl mb-1"></i>
+              <p class="text-xs text-slate-200 font-medium" id="uploadLabelSingleSar">Upload 1 SAR Radar Image (Sentinel-1 / RISAT GeoTIFF, TIFF, PNG)</p>
+              <p class="text-[10px] text-slate-400 mt-1">Single-scene C-band Radar Backscatter Analysis</p>
+            </div>
+          </div>
+
+          <div id="uploadPanelBiTemporal" class="space-y-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="border-2 border-dashed border-void-700 hover:border-blue-500 rounded-lg p-3 text-center cursor-pointer transition bg-void-950/60" onclick="document.getElementById('fileInputT1').click()">
+                <input type="file" id="fileInputT1" accept=".tif,.tiff,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleBiTemporalFileSelect(event, 't1')">
+                <i class="fa-solid fa-clock-rotate-left text-blue-400 text-lg mb-1"></i>
+                <p class="text-[11px] font-bold text-slate-200">T1 &ndash; Earlier Satellite Image</p>
+                <p class="text-[10px] text-slate-400 truncate mt-0.5" id="uploadLabelT1">Click to upload Baseline (Required)</p>
+              </div>
+              <div class="border-2 border-dashed border-void-700 hover:border-cyan-500 rounded-lg p-3 text-center cursor-pointer transition bg-void-950/60" onclick="document.getElementById('fileInputT2').click()">
+                <input type="file" id="fileInputT2" accept=".tif,.tiff,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleBiTemporalFileSelect(event, 't2')">
+                <i class="fa-solid fa-clock text-cyan-400 text-lg mb-1"></i>
+                <p class="text-[11px] font-bold text-slate-200">T2 &ndash; Later Satellite Image</p>
+                <p class="text-[10px] text-slate-400 truncate mt-0.5" id="uploadLabelT2">Click to upload Follow-up (Required)</p>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400" id="uploadLabel">Both T1 (Earlier) and T2 (Later) distinct images are required for Bi-Temporal comparison.</p>
+          </div>
+
+          <div id="uploadPanelOptSar" class="hidden">
+            <div class="border-2 border-dashed border-void-700 hover:border-purple-500 rounded-lg p-4 text-center cursor-pointer transition bg-void-950/60" onclick="document.getElementById('fileInputOptSar').click()">
+              <input type="file" id="fileInputOptSar" accept=".tif,.tiff,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleSingleFileSelect(event, 'optical_sar_pair')">
+              <i class="fa-solid fa-layer-group text-purple-400 text-xl mb-1"></i>
+              <p class="text-xs text-slate-200 font-medium" id="uploadLabelOptSar">Upload 1 Co-Registered Multi-Band Optical+SAR GeoTIFF (&ge;4 bands)</p>
+              <p class="text-[10px] text-slate-400 mt-1">Or select the verified paired Cartosat + RISAT preset below</p>
+            </div>
+          </div>
+
+          <div id="uploadProgressBar" class="hidden text-[10px] text-cyan-300 bg-cyan-950/40 border border-cyan-800/70 rounded px-2.5 py-1.5 font-mono"></div>
+
+          <!-- Separate T1 / T2 Raster Loading & Alignment Status Panel -->
+          <div id="pairLoadStatusBox" class="hidden rounded-lg bg-void-950 border border-void-800 p-2.5 space-y-1.5 text-[10px]">
+            <div class="flex items-center justify-between border-b border-void-800 pb-1">
+              <span class="font-bold text-slate-200 uppercase tracking-wider text-[9px]">Sentinel Raster Retrieval &amp; Alignment</span>
+              <span id="pairGridSummary" class="font-mono text-cyan-300">Pending</span>
+            </div>
+            <div id="t1LoadStatus" class="flex items-center justify-between text-slate-300">
+              <span><b>T1 (Earlier):</b> Waiting...</span>
+            </div>
+            <div id="t2LoadStatus" class="flex items-center justify-between text-slate-300">
+              <span><b>T2 (Later):</b> Waiting...</span>
+            </div>
           </div>
 
           <!-- Quick Preset Demo Scenarios Selector -->
@@ -388,10 +448,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
                 </div>
               </button>
 
-              <button onclick="loadPresetScenario('gudlavalleru_urban_growth')" class="p-2 rounded bg-void-950 border border-void-700 hover:border-amber-500 text-left transition flex items-center space-x-2">
+              <button onclick="loadPresetScenario('amaravati_corridor_growth')" class="p-2 rounded bg-void-950 border border-void-700 hover:border-amber-500 text-left transition flex items-center space-x-2">
                 <i class="fa-solid fa-city text-amber-400 text-xs"></i>
                 <div>
-                  <b class="text-slate-200 block text-[10px]">Gudlavalleru Urban Growth</b>
+                  <b class="text-slate-200 block text-[10px]">Amaravati Corridor Growth</b>
                   <span class="text-[9px] text-slate-400">Sentinel-2 2025 vs 2026</span>
                 </div>
               </button>
@@ -422,24 +482,81 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
             <span class="text-[10px] text-emerald-400 font-mono bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-900">Data Acquisition Module</span>
           </div>
 
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             <div class="flex gap-1.5">
-              <input type="text" id="copernicusPlaceInput" value="" placeholder="Search ANY location or coordinates worldwide (e.g. Vijayawada, Amaravati, Visakhapatnam, Tirupati, Kurnool, Avanigadda, Rasuwa, Bhote Koshi, 16.48° N, 80.74° E)..." class="flex-1 bg-void-950 border border-void-700 rounded px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500" onkeydown="if(event.key==='Enter') executeCopernicusSearch()">
+              <input type="text" id="copernicusPlaceInput" value="" placeholder="Location (e.g. Vijayawada, India · Amaravati · Visakhapatnam · 16.51, 80.65)..." class="flex-1 bg-void-950 border border-void-700 rounded px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500" onkeydown="if(event.key==='Enter') executeCopernicusSearch()">
               <button onclick="executeCopernicusSearch()" id="btnCopernicusSearch" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-4 py-2 rounded font-semibold transition flex items-center space-x-1.5 shadow shadow-blue-900/40">
                 <i class="fa-solid fa-magnifying-glass text-[10px]"></i>
-                <span>Fetch Real Satellite Data</span>
+                <span>Search Scenes</span>
               </button>
             </div>
 
-            <div class="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-1">
-              <span>Max Cloud Cover: <b id="cloudCoverVal" class="text-cyan-400">20%</b></span>
-              <input type="range" id="cloudCoverSlider" min="5" max="60" value="20" class="w-32 accent-blue-500 cursor-pointer" oninput="document.getElementById('cloudCoverVal').innerText = this.value + '%'">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">Satellite Mission</label>
+                <select id="copernicusSatSelect" onchange="updateYearOptionsForSatellite()" class="w-full bg-void-950 border border-void-700 rounded px-2 py-1.5 text-xs text-slate-200">
+                  <option value="sentinel-2">Sentinel-2 (Optical, 2015+)</option>
+                  <option value="sentinel-1">Sentinel-1 (SAR, 2014+)</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">Archive Year</label>
+                <select id="copernicusYearSelect" class="w-full bg-void-950 border border-void-700 rounded px-2 py-1.5 text-xs text-slate-200">
+                  <option value="">Latest / Regional Pair</option>
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                  <option value="2023">2023</option>
+                  <option value="2022">2022</option>
+                  <option value="2021">2021</option>
+                  <option value="2020">2020</option>
+                  <option value="2019">2019</option>
+                  <option value="2018">2018</option>
+                  <option value="2017">2017</option>
+                  <option value="2016">2016</option>
+                  <option value="2015">2015</option>
+                </select>
+              </div>
+              <div class="col-span-2 sm:col-span-1 flex flex-col justify-end">
+                <span class="text-[10px] text-slate-400 mb-0.5">Max Cloud: <b id="cloudCoverVal" class="text-cyan-400">25%</b></span>
+                <input type="range" id="cloudCoverSlider" min="5" max="80" value="25" class="w-full accent-blue-500 cursor-pointer" oninput="document.getElementById('cloudCoverVal').innerText = this.value + '%'">
+              </div>
+            </div>
+
+            <!-- Historical Bi-Temporal Comparison (T1 Year vs T2 Year) -->
+            <div class="p-2.5 rounded-lg bg-void-950/80 border border-void-800 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-200">Historical Period Comparison (Same AOI)</span>
+                <span class="text-[10px] text-slate-400">STAC Metadata &amp; Footprint Check</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select id="histT1Year" class="bg-void-900 border border-void-700 rounded px-2 py-1 text-xs text-slate-200">
+                  <option value="2020" selected>T1: 2020</option>
+                  <option value="2019">T1: 2019</option>
+                  <option value="2021">T1: 2021</option>
+                  <option value="2022">T1: 2022</option>
+                  <option value="2023">T1: 2023</option>
+                  <option value="2024">T1: 2024</option>
+                </select>
+                <span class="text-slate-500 text-xs">vs</span>
+                <select id="histT2Year" class="bg-void-900 border border-void-700 rounded px-2 py-1 text-xs text-slate-200">
+                  <option value="2021" selected>T2: 2021</option>
+                  <option value="2022">T2: 2022</option>
+                  <option value="2023">T2: 2023</option>
+                  <option value="2024">T2: 2024</option>
+                  <option value="2025">T2: 2025</option>
+                  <option value="2026">T2: 2026</option>
+                </select>
+                <button type="button" onclick="executeHistoricalComparison()" id="btnHistCompare" class="ml-auto bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-semibold px-3 py-1 rounded transition">
+                  Compare Years
+                </button>
+              </div>
             </div>
 
             <!-- Copernicus Live Results Container -->
             <div id="copernicusResultsList" class="space-y-2 max-h-[260px] overflow-y-auto pr-1 pt-1">
               <div class="text-center py-6 text-xs text-slate-500">
-                Click <b>Fetch</b> to discover real Sentinel-2 Level-2A observations.
+                Enter location, satellite, and year, then click <b>Search Scenes</b> or <b>Compare Years</b>.
               </div>
             </div>
           </div>
@@ -566,17 +683,9 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
           <!-- Viewport Mode & Map Layer Selectors -->
           <div class="flex items-center space-x-1.5 bg-void-950 p-1 rounded-md border border-void-700 text-xs flex-wrap">
             <div class="flex items-center space-x-1 pr-1 border-r border-void-700">
-              <button onclick="setMapLayer('streets')" id="btnLayerStreets" title="Streets & Places (Google Maps / OpenStreetMap view)" class="px-2 py-1 rounded text-slate-300 hover:text-white bg-slate-900 border border-slate-700 hover:border-blue-600 font-medium text-[10px] transition flex items-center space-x-1">
-                <i class="fa-solid fa-map-location-dot text-[10px]"></i>
-                <span>Streets &amp; Places</span>
-              </button>
-              <button onclick="setMapLayer('satellite')" id="btnLayerSatellite" title="High-Resolution Real Satellite View" class="px-2 py-1 rounded text-slate-300 hover:text-white bg-slate-900 border border-slate-700 hover:border-blue-600 font-medium text-[10px] transition flex items-center space-x-1">
-                <i class="fa-solid fa-satellite text-[10px]"></i>
-                <span>Satellite</span>
-              </button>
-              <button onclick="setMapLayer('hybrid')" id="btnLayerHybrid" title="Satellite Imagery + Place Names & Roads" class="px-2 py-1 rounded text-slate-300 hover:text-white bg-slate-900 border border-slate-700 hover:border-blue-600 font-medium text-[10px] transition flex items-center space-x-1">
-                <i class="fa-solid fa-layer-group text-[10px]"></i>
-                <span>Hybrid</span>
+              <button onclick="setMapLayer('satellite')" id="btnLayerSatellite" title="Satellite Reference Layer (Clean Imagery)" class="px-2 py-1 rounded text-slate-300 hover:text-white bg-slate-900 border border-slate-700 hover:border-blue-600 font-medium text-[10px] transition flex items-center space-x-1">
+                <i class="fa-solid fa-earth-asia text-[10px]"></i>
+                <span>Satellite Map</span>
               </button>
             </div>
             <button onclick="setViewMode('satellite')" id="btnViewSatellite" class="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold text-[10px] transition flex items-center space-x-1 shadow">
@@ -908,12 +1017,15 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
   <script>
     let activeInputMode = 'bitemporal_pair';
     let selectedFiles = [];
+    let t1File = null;
+    let t2File = null;
     let activeSceneIds = null;
+    let loadedPairId = null;
     let activeAnalysisMode = null;
     let currentSessionTraceId = null;
     let currentResponse = null;
     let viewMode = 'satellite';
-    let currentDisplayMode = 'image'; // 'image' (default, uploaded & satellite data) or 'map' (streets & places)
+    let currentDisplayMode = 'image'; // 'image' (uploaded & satellite data) or 'map' (clean satellite tile map)
 
     function escapeHtml(val) {
       return String(val ?? '')
@@ -951,11 +1063,9 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
     // Interactive Leaflet Spatial Map State
     let leafletMap = null;
-    let streetTileLayer = null;
     let satelliteTileLayer = null;
-    let hybridTileLayer = null;
     let currentTileLayer = null;
-    let currentTileLayerName = 'streets';
+    let currentTileLayerName = 'satellite';
     let mapOverlayLayer = null;
     let mapBoxesLayer = null;
     let mapAoiLayer = null;
@@ -977,6 +1087,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       initLeafletMap();
       initSplitSlider();
       initViewportPanZoomAndAOI();
+      selectInputMode('bitemporal_pair');
+      activeSceneIds = 'rasuwa_s2_2025,rasuwa_s2_2026';
+      activeAnalysisMode = 'change';
+      updateYearOptionsForSatellite();
       updateDataAuthenticityRecord();
       loadRecentAuditTraces();
     });
@@ -1044,8 +1158,29 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
 
       const badge = document.getElementById('activeInputModeBadge');
       if (badge) {
-        badge.innerText = 'Mode: ' + mode.replace('_', ' ').replace(/\\b\\w/g, l => l.toUpperCase());
+        badge.innerText = 'Mode: ' + mode.replace(/_/g, ' ').replace(/\\b\\w/g, l => l.toUpperCase());
       }
+
+      // Dynamically show exact upload panel per mode and clear stale uploads
+      const panelMap = {
+        single_optical: 'uploadPanelSingleOpt',
+        single_sar: 'uploadPanelSingleSar',
+        bitemporal_pair: 'uploadPanelBiTemporal',
+        optical_sar_pair: 'uploadPanelOptSar'
+      };
+      Object.entries(panelMap).forEach(([m, pid]) => {
+        const el = document.getElementById(pid);
+        if (el) el.classList.toggle('hidden', m !== mode);
+      });
+      clearUploadedFiles(true);
+      activeSceneIds = null;
+      loadedPairId = null;
+      activeAnalysisMode = null;
+      currentSessionTraceId = null;
+      const statusBox = document.getElementById('pairLoadStatusBox');
+      if (statusBox) statusBox.classList.add('hidden');
+      const execBtn = document.getElementById('executeBtn');
+      if (execBtn) execBtn.disabled = false;
 
       // Update suggested query based on mode
       if (mode === 'single_optical') {
@@ -1095,17 +1230,20 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         updateCoordinatesHUD('River Corridor near Rasuwa / Bhote Koshi', '28.1754° N, 85.4776° E', '[28.08° N, 85.32° E] to [28.25° N, 85.50° E]');
         setQuery('Detect satellite-observed newly water-covered area along the Bhote Koshi river corridor.');
         resetViewerOverlays();
-      } else if (scenarioKey === 'gudlavalleru_urban_growth') {
+      } else if (scenarioKey === 'amaravati_corridor_growth') {
         selectInputMode('bitemporal_pair');
-        activeSceneIds = 'gvl_s2_2025_09_03,gvl_s2_2026_09_05';
+        activeSceneIds = 'amr_s2_2025_08_12,amr_s2_2026_09_01';
         activeAnalysisMode = 'change';
         selectedFiles = [];
 
-        document.getElementById('viewerBaseImg').src = '/static/thumbs/gvl_s2_2026_09_05.jpg';
-        document.getElementById('viewerSplitImg').src = '/static/thumbs/gvl_s2_2025_09_03.jpg';
-        document.getElementById('sceneDataSource').innerText = 'Copernicus Sentinel-2 L2A (2025 vs 2026), Gudlavalleru';
-        updateCoordinatesHUD('Gudlavalleru, AP', '16.02° N, 80.70° E', '[15.97° N, 80.65° E] to [16.07° N, 80.75° E]');
-        setQuery('Quantify urban expansion and newly built-up concrete structures in Gudlavalleru in hectares.');
+        document.getElementById('viewerBaseImg').src = '/static/thumbs/amaravati_s2_2026.jpg';
+        document.getElementById('viewerSplitImg').src = '/static/thumbs/amaravati_s2_2025.jpg';
+        document.getElementById('splitDateBefore').innerText = '2025-08-12';
+        document.getElementById('splitDateAfter').innerText = '2026-09-01';
+        document.getElementById('sceneDataSource').innerText = 'Copernicus Sentinel-2 L2A (2025 vs 2026), Amaravati';
+        updateCoordinatesHUD('Amaravati Capital Region, AP', '16.5400° N, 80.5100° E', '[16.48° N, 80.45° E] to [16.60° N, 80.58° E]');
+        activeSceneMetadata.aoi_bbox = [80.45, 16.48, 80.58, 16.60];
+        setQuery('Quantify urban expansion and infrastructure corridors in Amaravati Capital Region between 2025 and 2026.');
         resetViewerOverlays();
       } else if (scenarioKey === 'scenario_4_coastal') {
         selectInputMode('bitemporal_pair');
@@ -1166,35 +1304,16 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
           attributionControl: true
         });
 
-        // Layer 1: OpenStreetMap (Streets & Places with crystal-clear roads, river, landmarks)
-        streetTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          noWrap: true,
-          attribution: '&copy; OpenStreetMap contributors'
-        });
-
-        // Layer 2: Esri World Imagery (High-Resolution Real Satellite View)
+        // Esri World Imagery (Clean High-Resolution Satellite Reference without road/street clutter)
         satelliteTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
           maxZoom: 19,
           noWrap: true,
           attribution: 'Tiles &copy; Esri, Maxar'
         });
 
-        // Layer 3: Hybrid (Satellite Imagery + Street and Place Name Labels)
-        const cartoLabels = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
-          maxZoom: 19,
-          noWrap: true,
-          subdomains: 'abcd'
-        });
-        hybridTileLayer = L.layerGroup([
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, noWrap: true }),
-          cartoLabels
-        ]);
-
-        // Default to Streets & Places
-        currentTileLayer = streetTileLayer;
+        currentTileLayer = satelliteTileLayer;
         currentTileLayer.addTo(leafletMap);
-        currentTileLayerName = 'streets';
+        currentTileLayerName = 'satellite';
 
         // Layer group for colored bounding boxes and changes
         mapBoxesLayer = L.layerGroup().addTo(leafletMap);
@@ -1236,10 +1355,8 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       if (stage) stage.classList.remove('hidden');
       if (mapCont) mapCont.classList.add('hidden');
 
-      ['btnLayerStreets', 'btnLayerSatellite', 'btnLayerHybrid'].forEach(id => {
-        const b = document.getElementById(id);
-        if (b) b.className = 'px-2 py-1 rounded text-slate-300 hover:text-white bg-slate-900 border border-slate-700 hover:border-blue-600 font-medium text-[10px] transition flex items-center space-x-1';
-      });
+      const btnSat = document.getElementById('btnLayerSatellite');
+      if (btnSat) btnSat.className = 'px-2 py-1 rounded text-slate-300 hover:text-white bg-slate-900 border border-slate-700 hover:border-blue-600 font-medium text-[10px] transition flex items-center space-x-1';
 
       if (mode) {
         setViewMode(mode);
@@ -1261,12 +1378,12 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       const splitCont = document.getElementById('splitContainer');
       if (splitCont) splitCont.classList.add('hidden');
 
-      setMapLayer(layerName || 'streets');
+      setMapLayer('satellite');
       if (leafletMap) {
         setTimeout(() => {
           leafletMap.invalidateSize();
-          if (leafletMap.getZoom() < 4) {
-            leafletMap.setView([16.5062, 80.6480], 13);
+          if (leafletMap.getZoom() < 4 && activeSceneMetadata.aoi_bbox) {
+            flyToLocation(null, null, 13, activeSceneMetadata.aoi_bbox);
           }
         }, 60);
       }
@@ -1285,43 +1402,25 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       });
 
       if (!leafletMap) initLeafletMap();
-      currentTileLayerName = layerName;
+      currentTileLayerName = 'satellite';
 
       if (currentTileLayer && leafletMap && leafletMap.hasLayer(currentTileLayer)) {
         leafletMap.removeLayer(currentTileLayer);
       }
-
-      if (layerName === 'streets') {
-        currentTileLayer = streetTileLayer;
-      } else if (layerName === 'satellite') {
-        currentTileLayer = satelliteTileLayer;
-      } else if (layerName === 'hybrid') {
-        currentTileLayer = hybridTileLayer;
-      }
-
+      currentTileLayer = satelliteTileLayer;
       if (currentTileLayer && leafletMap) {
         leafletMap.addLayer(currentTileLayer);
         setTimeout(() => leafletMap.invalidateSize(), 50);
       }
 
-      const btnStreets = document.getElementById('btnLayerStreets');
       const btnSat = document.getElementById('btnLayerSatellite');
-      const btnHybrid = document.getElementById('btnLayerHybrid');
-
-      [btnStreets, btnSat, btnHybrid].forEach(b => {
-        if (b) b.className = 'px-2 py-1 rounded text-slate-300 hover:text-white bg-slate-900 border border-slate-700 hover:border-blue-600 font-medium text-[10px] transition flex items-center space-x-1';
-      });
-
-      const activeBtn = layerName === 'streets' ? btnStreets : (layerName === 'satellite' ? btnSat : btnHybrid);
-      if (activeBtn) {
-        activeBtn.className = 'px-2 py-1 rounded bg-blue-600 text-white font-semibold text-[10px] transition shadow flex items-center space-x-1';
+      if (btnSat) {
+        btnSat.className = 'px-2 py-1 rounded bg-blue-600 text-white font-semibold text-[10px] transition shadow flex items-center space-x-1';
       }
 
       const badgeText = document.getElementById('imageSourceBadgeText');
       if (badgeText) {
-        badgeText.innerText = layerName === 'streets' ? 'Map: OpenStreetMap (Streets & Places)' :
-                              layerName === 'satellite' ? 'Map: Esri World Imagery (Satellite)' :
-                              'Map: Hybrid (Satellite + Roads & Places)';
+        badgeText.innerText = 'Map: Satellite Reference Imagery';
       }
     }
 
@@ -1390,9 +1489,15 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
     function renderMapChanges(data) {
       if (!leafletMap) return;
 
+      const bbox = activeSceneMetadata.aoi_bbox;
+      if (!bbox || bbox.length !== 4) {
+        if (mapOverlayLayer && leafletMap.hasLayer(mapOverlayLayer)) leafletMap.removeLayer(mapOverlayLayer);
+        if (mapBoxesLayer) mapBoxesLayer.clearLayers();
+        return;
+      }
+
       // 1. Overlay image on map if available
       if (data && data.result && data.result.visual_evidence && data.result.visual_evidence.overlay_base64) {
-        const bbox = activeSceneMetadata.aoi_bbox || [80.60, 16.46, 80.70, 16.56];
         let south = bbox[1], west = bbox[0], north = bbox[3], east = bbox[2];
         if (south > north) { const t = south; south = north; north = t; }
         if (west > east) { const t = west; west = east; east = t; }
@@ -1423,7 +1528,6 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       const metrics = (data.result && data.result.visual_evidence && data.result.visual_evidence.metric_summary) || {};
       const detectedRegions = Array.isArray(metrics.detected_regions) ? metrics.detected_regions : [];
 
-      const bbox = activeSceneMetadata.aoi_bbox || [80.60, 16.46, 80.70, 16.56];
       let south = bbox[1], west = bbox[0], north = bbox[3], east = bbox[2];
       if (south > north) { const t = south; south = north; north = t; }
       if (west > east) { const t = west; west = east; east = t; }
@@ -1814,97 +1918,157 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       const badgeEl = document.getElementById('sceneCoordinatesBadge');
 
       if (nameEl) nameEl.innerText = (locName || 'TARGET CORRIDOR').toUpperCase();
-      if (coordsEl) coordsEl.innerText = latLon || '16.4387° N, 80.7647° E';
-      if (bboxEl) bboxEl.innerText = bboxStr || '[16.42° N, 80.74° E] to [16.46° N, 80.78° E]';
-      if (badgeEl) badgeEl.innerText = `LAT/LON: ${latLon || '16.4387° N, 80.7647° E'}`;
+      if (coordsEl) coordsEl.innerText = latLon || 'Location metadata unavailable';
+      if (bboxEl) bboxEl.innerText = bboxStr || 'Bounding box unavailable';
+      if (badgeEl) badgeEl.innerText = latLon ? `LAT/LON: ${latLon}` : 'Location metadata unavailable';
+    }
+
+    function updateYearOptionsForSatellite() {
+      const satEl = document.getElementById('copernicusSatSelect');
+      const yearEl = document.getElementById('copernicusYearSelect');
+      const cloudSlider = document.getElementById('cloudCoverSlider');
+      if (!satEl || !yearEl) return;
+      const sat = satEl.value;
+      const minYear = sat === 'sentinel-1' ? 2014 : 2015;
+      const prevVal = yearEl.value;
+      const curYear = 2026;
+      let opts = '<option value="">Latest / Regional Pair</option>';
+      for (let y = curYear; y >= minYear; y--) {
+        opts += `<option value="${y}">${y}</option>`;
+      }
+      yearEl.innerHTML = opts;
+      if (prevVal && parseInt(prevVal, 10) >= minYear) {
+        yearEl.value = prevVal;
+      }
+      if (cloudSlider) {
+        cloudSlider.disabled = (sat === 'sentinel-1');
+      }
     }
 
     async function executeCopernicusSearch() {
       const q = document.getElementById('copernicusPlaceInput').value.trim();
-      const maxCloud = document.getElementById('cloudCoverSlider').value;
+      const sat = document.getElementById('copernicusSatSelect')?.value || 'sentinel-2';
+      const yearStr = document.getElementById('copernicusYearSelect')?.value || '';
+      const maxCloud = document.getElementById('cloudCoverSlider')?.value || '25';
       const listEl = document.getElementById('copernicusResultsList');
       const btn = document.getElementById('btnCopernicusSearch');
 
-      if (!q) return;
+      if (!q) {
+        showToast('Enter a location name or coordinates (e.g. Vijayawada, India) before searching.', true);
+        return;
+      }
 
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i> <span>Searching...</span>';
-      listEl.innerHTML = '<div class="text-center py-4 text-xs text-slate-400 animate-pulse">Querying Copernicus Data Space Ecosystem...</div>';
+      listEl.innerHTML = '<div class="text-center py-4 text-xs text-slate-400 animate-pulse">Querying Copernicus Data Space Ecosystem Catalog...</div>';
 
       try {
-        const res = await fetch(`/api/copernicus/scenes?aoi_name=${encodeURIComponent(q)}&max_cloud=${maxCloud}`);
-        if (!res.ok) throw new Error('Failed to fetch scenes');
-        const data = await res.json();
-
-        updateCoordinatesHUD(data.display_name, `${data.latitude.toFixed(4)}° N, ${data.longitude.toFixed(4)}° E`, `[${data.bbox[0].toFixed(2)}° N, ${data.bbox[1].toFixed(2)}° E] to [${data.bbox[2].toFixed(2)}° N, ${data.bbox[3].toFixed(2)}° E]`);
-
-        activeSceneMetadata = {
-          provider: data.provider || "Copernicus Data Space Ecosystem",
-          sensor: "Sentinel-2 L2A",
-          scene_id: data.scenes[0] ? data.scenes[0].scene_id : "S2B_MSIL2A_L2A",
-          acquisition_date: data.scenes[0] ? data.scenes[0].acquisition_date : "2026-09-02",
-          aoi_bbox: data.bbox || [80.74, 16.42, 80.78, 16.46],
-          resolution_m: 10.0,
-          analysis_trace_id: "trace-copernicus-aoi"
-        };
-        updateDataAuthenticityRecord();
-
-        if (leafletMap) {
-          flyToLocation(data.latitude, data.longitude, 13, data.bbox);
+        let data;
+        if (yearStr) {
+          const url = `/api/v1/copernicus/historical?location=${encodeURIComponent(q)}&satellite=${encodeURIComponent(sat)}&year=${encodeURIComponent(yearStr)}&max_cloud=${encodeURIComponent(maxCloud)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Historical catalog search failed');
+          data = await res.json();
+        } else {
+          const res = await fetch(`/api/copernicus/scenes?aoi_name=${encodeURIComponent(q)}&max_cloud=${encodeURIComponent(maxCloud)}&satellite=${encodeURIComponent(sat)}`);
+          if (!res.ok) throw new Error('Failed to fetch scenes');
+          data = await res.json();
         }
 
-        if (!data.scenes || data.scenes.length === 0) {
-          listEl.innerHTML = '<div class="text-center py-4 text-xs text-slate-500">No scenes found within cloud threshold. Try increasing cloud limit.</div>';
+        if (typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+          const bb = data.bbox || [];
+          const bbTxt = bb.length === 4 ? `[${bb[0].toFixed(2)}, ${bb[1].toFixed(2)}] to [${bb[2].toFixed(2)}, ${bb[3].toFixed(2)}]` : 'N/A';
+          updateCoordinatesHUD(data.display_name || q, `${data.latitude.toFixed(4)}° N, ${data.longitude.toFixed(4)}° E`, bbTxt);
+          activeSceneMetadata = {
+            provider: data.provider || 'Copernicus Data Space Ecosystem',
+            sensor: sat === 'sentinel-1' ? 'Sentinel-1 SAR' : 'Sentinel-2 L2A',
+            scene_id: data.scenes && data.scenes[0] ? data.scenes[0].scene_id : 'CDSE_SEARCH',
+            acquisition_date: data.scenes && data.scenes[0] ? data.scenes[0].acquisition_date : (yearStr || ''),
+            aoi_bbox: data.aoi_bbox || (bb.length === 4 ? [bb[1], bb[0], bb[3], bb[2]] : null),
+            resolution_m: 10.0
+          };
+          if (leafletMap) {
+            flyToLocation(data.latitude, data.longitude, 12, data.bbox);
+          }
+        }
+
+        if (data.status === 'invalid_year' || data.status === 'no_results' || !data.scenes || data.scenes.length === 0) {
+          const msg = data.message || `No matching ${sat} scenes found for ${q}${yearStr ? ' in ' + yearStr : ''}.`;
+          listEl.innerHTML = `<div class="p-3 rounded-lg bg-amber-950/40 border border-amber-800/80 text-xs text-amber-200">${escapeHtml(msg)}</div>`;
           return;
         }
 
         let html = '';
-        data.scenes.forEach((sc, idx) => {
-          const thumb = escapeHtml(sc.thumbnail_url || (idx === 0 ? '/static/thumbs/rasuwa_s2_2026.jpg' : '/static/thumbs/rasuwa_s2_2025.jpg'));
-          const safeSid = escapeHtml(sc.scene_id);
-          const safeDate = escapeHtml(sc.acquisition_date);
-          const safeDisp = escapeHtml(data.display_name);
+        if (data.message) {
+          const isPix = Boolean(data.pixel_retrieval_supported);
           html += `
-            <div class="p-2.5 rounded-lg bg-void-950 border border-void-800 hover:border-blue-700/80 transition flex items-center justify-between text-xs">
+            <div class="p-2 rounded bg-void-950 border ${isPix ? 'border-emerald-800/80 text-emerald-300' : 'border-blue-800/80 text-cyan-300'} text-[10px]">
+              <b>${isPix ? 'Metadata + Live Pixel Download Ready:' : 'Metadata Discovery Mode:'}</b> ${escapeHtml(data.message)}
+            </div>
+          `;
+        }
+
+        data.scenes.forEach((sc) => {
+          const thumb = escapeHtml(sc.quicklook_url || sc.thumbnail_url || '');
+          const safeSid = escapeHtml(sc.id || sc.scene_id);
+          const safeDate = escapeHtml(sc.date || sc.acquisition_date);
+          const safeSat = escapeHtml(sc.platform || sc.satellite || sc.sensor || sat.toUpperCase());
+          const safeDisp = escapeHtml(data.display_name || data.aoi || q);
+          const cloudVal = (sc.cloud_cover !== undefined && sc.cloud_cover !== null) ? sc.cloud_cover : sc.cloud_cover_pct;
+          const cloudTxt = (cloudVal === null || cloudVal === undefined)
+            ? 'SAR All-Weather'
+            : `Cloud: <b class="text-emerald-400">${escapeHtml(cloudVal)}%</b>`;
+          const covBbox = Array.isArray(sc.bbox) && sc.bbox.length === 4
+            ? `BBox: [${sc.bbox.map(x => Number(x).toFixed(2)).join(', ')}]`
+            : (sc.bbox_display || '');
+          const accessTxt = sc.pixel_retrieval_supported ? 'Local/Process Pixels Ready' : 'CDSE Catalog Metadata (OAuth required for swath pixels)';
+          html += `
+            <div class="p-2.5 rounded-lg bg-void-950 border border-void-800 hover:border-blue-700/80 transition flex items-center justify-between text-xs gap-2">
               <div class="flex items-center space-x-2.5 overflow-hidden">
-                <img src="${thumb}" onerror="this.onerror=null; this.src='/static/thumbs/vja_s2_2026_09_02.jpg'" class="w-12 h-12 rounded object-cover border border-void-700 flex-shrink-0">
-                <div class="overflow-hidden">
+                ${thumb ? `<img src="${thumb}" onerror="this.style.display='none'" class="w-11 h-11 rounded object-cover border border-void-700 flex-shrink-0">` : `<div class="w-11 h-11 rounded bg-void-900 border border-void-700 flex items-center justify-center flex-shrink-0 text-blue-400"><i class="fa-solid fa-satellite"></i></div>`}
+                <div class="overflow-hidden space-y-0.5">
                   <b class="text-slate-200 block truncate font-mono text-[11px]">${safeSid}</b>
-                  <span class="text-[10px] text-slate-400">Date: ${safeDate} &bull; Cloud: <b class="text-emerald-400">${escapeHtml(sc.cloud_cover_pct)}%</b></span>
+                  <span class="text-[10px] text-slate-400 block">${safeSat} &bull; Date: <b class="text-slate-200">${safeDate}</b> &bull; ${cloudTxt}</span>
+                  <span class="text-[9px] text-slate-500 block truncate">${escapeHtml(covBbox)} &bull; ${escapeHtml(accessTxt)}</span>
                 </div>
               </div>
-              <div class="flex flex-col gap-1 flex-shrink-0 ml-2">
-                <button data-sid="${safeSid}" data-date="${safeDate}" data-thumb="${thumb}" data-aoi="${safeDisp}" onclick="loadSingleCopernicusScene(this.dataset.sid, this.dataset.date, this.dataset.thumb, this.dataset.aoi)" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-700 hover:bg-blue-600 text-white transition">
-                  Load Scene
-                </button>
+              <div class="flex flex-col gap-1 flex-shrink-0">
+                ${thumb || sc.file_path || sc.pixel_retrieval_supported
+                  ? `<button data-sid="${safeSid}" data-date="${safeDate}" data-thumb="${thumb}" data-aoi="${safeDisp}" onclick="loadSingleCopernicusScene(this.dataset.sid, this.dataset.date, this.dataset.thumb, this.dataset.aoi)" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-700 hover:bg-blue-600 text-white transition">Inspect</button>`
+                  : `<a href="${escapeHtml((sc.data_access && sc.data_access.browser_url) || sc.download_url || 'https://dataspace.copernicus.eu/browser')}" target="_blank" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-void-800 hover:bg-void-700 text-cyan-300 border border-void-700 transition text-center">CDSE Link</a>`}
               </div>
             </div>
           `;
         });
 
-        if (data.scenes.length >= 2) {
-          const s1 = data.scenes[1];
-          const s2 = data.scenes[0];
-          const safeSid1 = escapeHtml(s1.scene_id);
-          const safeSid2 = escapeHtml(s2.scene_id);
-          const safeD1 = escapeHtml(s1.acquisition_date);
-          const safeD2 = escapeHtml(s2.acquisition_date);
-          const safeTh1 = escapeHtml(s1.thumbnail_url || '/static/thumbs/rasuwa_s2_2025.jpg');
-          const safeTh2 = escapeHtml(s2.thumbnail_url || '/static/thumbs/rasuwa_s2_2026.jpg');
-          const safeDisp = escapeHtml(data.display_name);
+        if (data.scenes.length >= 2 && !yearStr) {
+          // Enforce strict chronological order: earlier acquisition = T1 Baseline, later acquisition = T2 Follow-up
+          const sortedChrono = [...data.scenes].sort((a, b) =>
+            String(a.date || a.acquisition_date || '').localeCompare(String(b.date || b.acquisition_date || ''))
+          );
+          const s1 = sortedChrono[0];
+          const s2 = sortedChrono[sortedChrono.length - 1];
+          const safeSid1 = escapeHtml(s1.id || s1.scene_id);
+          const safeSid2 = escapeHtml(s2.id || s2.scene_id);
+          const safeD1 = escapeHtml(s1.date || s1.acquisition_date);
+          const safeD2 = escapeHtml(s2.date || s2.acquisition_date);
+          const safeSatName = escapeHtml(sat || 'sentinel-2');
+          const safeDisp = escapeHtml(data.display_name || data.aoi || q);
           const safeLatLon = escapeHtml(`${data.latitude.toFixed(4)}° N, ${data.longitude.toFixed(4)}° E`);
-          const safeBbox = escapeHtml(`[${data.bbox.map(x=>x.toFixed(2)).join(', ')}]`);
-          html = `
-            <div class="p-2.5 rounded-lg bg-gradient-to-r from-blue-950/80 to-void-950 border border-blue-800 mb-2 flex items-center justify-between">
-              <div>
-                <b class="text-white text-xs block">Bi-Temporal Pair Available</b>
-                <span class="text-[10px] text-slate-300">Compare Baseline (${safeD1}) vs Follow-up (${safeD2})</span>
+          const safeBbox = escapeHtml(JSON.stringify(data.bbox || []));
+          if (safeD1 && safeD2 && safeD1 < safeD2) {
+            html = `
+              <div class="p-2.5 rounded-lg bg-gradient-to-r border-blue-800 from-blue-950/80 to-void-950 border mb-2 flex items-center justify-between gap-2">
+                <div>
+                  <b class="text-white text-xs block">Bi-Temporal Pair Available (Chronological)</b>
+                  <span class="text-[10px] text-slate-300">T1 Baseline (${safeD1}) vs T2 Follow-up (${safeD2})</span>
+                </div>
+                <button data-sid1="${safeSid1}" data-sid2="${safeSid2}" data-d1="${safeD1}" data-d2="${safeD2}" data-sat="${safeSatName}" data-aoi="${safeDisp}" data-ll="${safeLatLon}" data-bb="${safeBbox}" onclick="loadBiTemporalPair(this.dataset.sid1, this.dataset.sid2, this.dataset.d1, this.dataset.d2, this.dataset.sat, this.dataset.aoi, this.dataset.ll, this.dataset.bb)" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] shadow transition shrink-0">
+                  Load Both Scenes
+                </button>
               </div>
-              <button data-sid1="${safeSid1}" data-sid2="${safeSid2}" data-d1="${safeD1}" data-d2="${safeD2}" data-th1="${safeTh1}" data-th2="${safeTh2}" data-aoi="${safeDisp}" data-ll="${safeLatLon}" data-bb="${safeBbox}" onclick="loadBiTemporalPair(this.dataset.sid1, this.dataset.sid2, this.dataset.d1, this.dataset.d2, this.dataset.th1, this.dataset.th2, this.dataset.aoi, this.dataset.ll, this.dataset.bb)" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] shadow transition">
-                Load Both Scenes
-              </button>
-            </div>
-          ` + html;
+            ` + html;
+          }
         }
 
         listEl.innerHTML = html;
@@ -1912,7 +2076,86 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         listEl.innerHTML = `<div class="text-center py-4 text-xs text-red-400">Error: ${escapeHtml(err.message)}</div>`;
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-magnifying-glass text-[10px]"></i> <span>Fetch Real Satellite Data</span>';
+        btn.innerHTML = '<i class="fa-solid fa-magnifying-glass text-[10px]"></i> <span>Search Scenes</span>';
+      }
+    }
+
+    async function executeHistoricalComparison() {
+      const q = document.getElementById('copernicusPlaceInput').value.trim();
+      const sat = document.getElementById('copernicusSatSelect')?.value || 'sentinel-2';
+      const y1 = document.getElementById('histT1Year')?.value || '2020';
+      const y2 = document.getElementById('histT2Year')?.value || '2021';
+      const maxCloud = document.getElementById('cloudCoverSlider')?.value || '25';
+      const listEl = document.getElementById('copernicusResultsList');
+      const btn = document.getElementById('btnHistCompare');
+
+      if (!q) {
+        showToast('Enter a geographical location before running historical period comparison.', true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = 'Checking...';
+      listEl.innerHTML = '<div class="text-center py-4 text-xs text-slate-400 animate-pulse">Comparing historical Copernicus scenes &amp; footprint overlap...</div>';
+
+      try {
+        const url = `/api/v1/copernicus/historical/compare?location=${encodeURIComponent(q)}&satellite=${encodeURIComponent(sat)}&t1_year=${encodeURIComponent(y1)}&t2_year=${encodeURIComponent(y2)}&max_cloud=${encodeURIComponent(maxCloud)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Historical comparison request failed');
+        const data = await res.json();
+
+        if (typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+          flyToLocation(data.latitude, data.longitude, 12, data.bbox);
+        }
+
+        const isCompat = Boolean(data.compatible ?? data.comparable);
+        const t1Obj = data.t1_selected || data.t1_scene || (data.t1 && data.t1.scenes && data.t1.scenes[0]) || null;
+        const t2Obj = data.t2_selected || data.t2_scene || (data.t2 && data.t2.scenes && data.t2.scenes[0]) || null;
+        const warnings = (data.warnings || []).map(w => `<li>${escapeHtml(w)}</li>`).join('');
+        const t1Html = t1Obj
+          ? `<div class="p-2 rounded bg-void-900 border border-void-700 text-[10px]"><b class="text-blue-300">T1 (${escapeHtml(y1)}):</b> <span class="font-mono text-slate-200">${escapeHtml(t1Obj.id || t1Obj.scene_id)}</span><br>Date: <b>${escapeHtml(t1Obj.date || t1Obj.acquisition_date)}</b> &bull; Sensor: ${escapeHtml(t1Obj.platform || t1Obj.satellite || sat)}</div>`
+          : `<div class="p-2 rounded bg-red-950/40 border border-red-800 text-[10px] text-red-200">No T1 scenes found in ${escapeHtml(y1)}.</div>`;
+        const t2Html = t2Obj
+          ? `<div class="p-2 rounded bg-void-900 border border-void-700 text-[10px]"><b class="text-cyan-300">T2 (${escapeHtml(y2)}):</b> <span class="font-mono text-slate-200">${escapeHtml(t2Obj.id || t2Obj.scene_id)}</span><br>Date: <b>${escapeHtml(t2Obj.date || t2Obj.acquisition_date)}</b> &bull; Sensor: ${escapeHtml(t2Obj.platform || t2Obj.satellite || sat)}</div>`
+          : `<div class="p-2 rounded bg-red-950/40 border border-red-800 text-[10px] text-red-200">No T2 scenes found in ${escapeHtml(y2)}.</div>`;
+
+        const loadHistBtn = (isCompat && t1Obj && t2Obj) ? `
+          <div class="pt-1 flex justify-end">
+            <button
+              data-sid1="${escapeHtml(t1Obj.id || t1Obj.scene_id)}"
+              data-sid2="${escapeHtml(t2Obj.id || t2Obj.scene_id)}"
+              data-d1="${escapeHtml(t1Obj.date || t1Obj.acquisition_date)}"
+              data-d2="${escapeHtml(t2Obj.date || t2Obj.acquisition_date)}"
+              data-sat="${escapeHtml(data.satellite || sat)}"
+              data-aoi="${escapeHtml((data.t1 && data.t1.aoi) || q)}"
+              data-ll="${escapeHtml((data.t1 && data.t1.coordinates_display) || '')}"
+              data-bb="${escapeHtml(JSON.stringify((data.t1 && data.t1.bbox) || t1Obj.bbox || []))}"
+              onclick="loadBiTemporalPair(this.dataset.sid1, this.dataset.sid2, this.dataset.d1, this.dataset.d2, this.dataset.sat, this.dataset.aoi, this.dataset.ll, this.dataset.bb)"
+              class="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] shadow transition"
+            >
+              Load Both Scenes (Retrieve Real Rasters)
+            </button>
+          </div>
+        ` : '';
+
+        listEl.innerHTML = `
+          <div class="p-3 rounded-lg bg-void-950 border ${isCompat ? 'border-emerald-700' : 'border-amber-700'} space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <b class="${isCompat ? 'text-emerald-300' : 'text-amber-300'}">${isCompat ? 'Spatially Compatible Period Pair Found' : 'Comparison Warning / Incomplete Pair'}</b>
+              <span class="text-[10px] font-mono text-slate-400">Overlap: ${escapeHtml(data.overlap_pct ?? 0)}%</span>
+            </div>
+            ${t1Html}
+            ${t2Html}
+            ${warnings ? `<ul class="list-disc list-inside text-[10px] text-amber-300 space-y-0.5">${warnings}</ul>` : ''}
+            <p class="text-[10px] text-slate-400">${escapeHtml(data.message || data.note || '')}</p>
+            ${loadHistBtn}
+          </div>
+        `;
+      } catch (err) {
+        listEl.innerHTML = `<div class="text-center py-4 text-xs text-red-400">Error: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Compare Years';
       }
     }
 
@@ -1935,80 +2178,265 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       switchMainTab('upload_analyze');
     }
 
-    function loadBiTemporalPair(sid1, sid2, date1, date2, thumb1, thumb2, aoi, latLon, bboxStr) {
+    async function loadBiTemporalPair(sid1, sid2, date1, date2, sat, aoi, latLon, bboxArg) {
       switchToImageView('satellite');
       resetZoomPan();
       selectInputMode('bitemporal_pair');
-      activeSceneIds = `${sid1},${sid2}`;
-      activeAnalysisMode = 'change';
+
+      // Enforce chronological ordering strictly in UI: earlier date -> T1, later date -> T2
+      let d1 = String(date1 || '').slice(0, 10);
+      let d2 = String(date2 || '').slice(0, 10);
+      let id1 = sid1, id2 = sid2;
+      if (d1 && d2 && d1 > d2) {
+        [d1, d2] = [d2, d1];
+        [id1, id2] = [id2, id1];
+      }
+      if (!d1 || !d2 || d1 === d2 || id1 === id2) {
+        showToast('Two distinct acquisition dates (T1 < T2) are required for bi-temporal change analysis.', true);
+        return;
+      }
+
+      let parsedBbox = [80.58, 16.45, 80.71, 16.57];
+      try {
+        const rawB = typeof bboxArg === 'string' && bboxArg.startsWith('[') ? JSON.parse(bboxArg) : bboxArg;
+        if (Array.isArray(rawB) && rawB.length === 4) {
+          parsedBbox = rawB.map(Number);
+          // Normalize [min_lat, min_lon, max_lat, max_lon] -> [min_lon, min_lat, max_lon, max_lat] if needed
+          if (parsedBbox[0] < 45 && parsedBbox[1] > 45) {
+            parsedBbox = [parsedBbox[1], parsedBbox[0], parsedBbox[3], parsedBbox[2]];
+          }
+        }
+      } catch (e) {}
+
       selectedFiles = [];
+      t1File = null;
+      t2File = null;
+      activeSceneIds = null;
+      loadedPairId = null;
+      activeAnalysisMode = 'change';
 
-      document.getElementById('viewerBaseImg').src = thumb2;
-      document.getElementById('viewerSplitImg').src = thumb1;
-      document.getElementById('splitDateBefore').innerText = date1;
-      document.getElementById('splitDateAfter').innerText = date2;
+      const execBtn = document.getElementById('executeBtn');
+      if (execBtn) execBtn.disabled = true;
 
-      document.getElementById('sceneDataSource').innerText = `Copernicus Sentinel-2 L2A (${date1} vs ${date2}), ${aoi}`;
-      const fDate = document.getElementById('footerDate');
-      if (fDate) fDate.innerText = `${date1} vs ${date2}`;
-      updateCoordinatesHUD(aoi, latLon, bboxStr);
+      const box = document.getElementById('pairLoadStatusBox');
+      const t1El = document.getElementById('t1LoadStatus');
+      const t2El = document.getElementById('t2LoadStatus');
+      const gridEl = document.getElementById('pairGridSummary');
+      if (box) box.classList.remove('hidden');
+      if (gridEl) gridEl.innerText = 'Fetching & Aligning...';
+      if (t1El) t1El.innerHTML = `<span class="text-cyan-300"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> <b>T1 (${escapeHtml(d1)}):</b> Retrieving raster pixels...</span>`;
+      if (t2El) t2El.innerHTML = `<span class="text-cyan-300"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> <b>T2 (${escapeHtml(d2)}):</b> Retrieving raster pixels...</span>`;
 
-      setQuery(`What infrastructure and environmental changes occurred in ${aoi} between ${date1} and ${date2}?`);
-      resetViewerOverlays();
-      if (leafletMap) flyToLocation(null, null, 13, activeSceneMetadata.aoi_bbox);
       switchMainTab('upload_analyze');
+      showToast(`Downloading & aligning T1 (${d1}) and T2 (${d2}) satellite rasters...`, false);
+
+      try {
+        const res = await fetch('/api/v1/copernicus/load-pair', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            t1_scene_id: id1,
+            t1_date: d1,
+            t2_scene_id: id2,
+            t2_date: d2,
+            bbox: parsedBbox,
+            satellite: sat || 'sentinel-2',
+            aoi_name: aoi || 'Selected AOI'
+          })
+        });
+        const data = await res.json();
+
+        const st1 = data.t1_status || {};
+        const st2 = data.t2_status || {};
+        if (t1El) {
+          t1El.innerHTML = st1.loaded
+            ? `<span class="text-emerald-400"><i class="fa-solid fa-check mr-1"></i> <b>T1 (${escapeHtml(d1)}):</b> Loaded (${escapeHtml(st1.source)}, ${(st1.bands || []).join('/')})</span>`
+            : `<span class="text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i> <b>T1 (${escapeHtml(d1)}):</b> ${escapeHtml(st1.error || data.error || 'Failed')}</span>`;
+        }
+        if (t2El) {
+          t2El.innerHTML = st2.loaded
+            ? `<span class="text-emerald-400"><i class="fa-solid fa-check mr-1"></i> <b>T2 (${escapeHtml(d2)}):</b> Loaded (${escapeHtml(st2.source)}, ${(st2.bands || []).join('/')})</span>`
+            : `<span class="text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i> <b>T2 (${escapeHtml(d2)}):</b> ${escapeHtml(st2.error || data.error || 'Failed')}</span>`;
+        }
+
+        if (!res.ok || !data.ready_for_analysis) {
+          loadedPairId = null;
+          if (gridEl) gridEl.innerText = data.auth_required ? 'CDSE OAuth Required' : 'Load Failed';
+          if (execBtn) execBtn.disabled = true;
+          showToast(data.error || 'Could not retrieve both T1 and T2 satellite rasters. Upload T1/T2 manually or configure CDSE OAuth credentials.', true);
+          return;
+        }
+
+        loadedPairId = data.pair_id;
+        if (gridEl) gridEl.innerText = `${data.dimensions} • ${data.crs} • ${(data.bands || []).join(',')}`;
+        document.getElementById('viewerBaseImg').src = data.t2_preview_url;
+        document.getElementById('viewerSplitImg').src = data.t1_preview_url;
+        document.getElementById('splitDateBefore').innerText = data.t1_date;
+        document.getElementById('splitDateAfter').innerText = data.t2_date;
+        document.getElementById('sceneDataSource').innerText = `Aligned Satellite Pair (${data.t1_date} vs ${data.t2_date}), ${aoi}`;
+        const fDate = document.getElementById('footerDate');
+        if (fDate) fDate.innerText = `${data.t1_date} vs ${data.t2_date}`;
+        updateCoordinatesHUD(aoi, latLon || `${data.center.lat}° N, ${data.center.lon}° E`, `[${parsedBbox.map(v => v.toFixed(2)).join(', ')}]`);
+        activeSceneMetadata.aoi_bbox = parsedBbox;
+        if (leafletMap) flyToLocation(data.center.lat, data.center.lon, 13, parsedBbox);
+
+        setQuery(`What infrastructure and environmental changes occurred in ${aoi} between ${data.t1_date} and ${data.t2_date}?`);
+        resetViewerOverlays();
+        setViewMode('split');
+        if (execBtn) execBtn.disabled = false;
+        showToast(data.message || 'Both real T1 & T2 satellite rasters loaded and aligned. Ready to analyze!', false);
+      } catch (err) {
+        loadedPairId = null;
+        if (gridEl) gridEl.innerText = 'Error';
+        if (execBtn) execBtn.disabled = true;
+        showToast('Failed to load satellite rasters: ' + err.message, true);
+      }
     }
 
-    function handleFileSelect(event) {
-      const files = event.target.files;
-      if (files && files.length > 0) {
-        selectedFiles = Array.from(files);
-        activeSceneIds = null;
-        activeAnalysisMode = null;
+    function clearUploadedFiles(silent = false) {
+      selectedFiles = [];
+      t1File = null;
+      t2File = null;
+      ['fileInputSingleOpt', 'fileInputSingleSar', 'fileInputT1', 'fileInputT2', 'fileInputOptSar'].forEach(id => {
+        const inp = document.getElementById(id);
+        if (inp) inp.value = '';
+      });
+      const clearBtn = document.getElementById('clearFilesBtn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      const bar = document.getElementById('uploadProgressBar');
+      if (bar) { bar.classList.add('hidden'); bar.innerText = ''; }
 
-        // Immediately switch to Image view mode: hide streets & places map!
-        switchToImageView('satellite');
+      const lOpt = document.getElementById('uploadLabelSingleOpt');
+      if (lOpt) lOpt.innerText = 'Upload 1 Optical Satellite Image (GeoTIFF, PNG, JPEG, WEBP)';
+      const lSar = document.getElementById('uploadLabelSingleSar');
+      if (lSar) lSar.innerText = 'Upload 1 SAR Radar Image (Sentinel-1 / RISAT GeoTIFF, TIFF, PNG)';
+      const lT1 = document.getElementById('uploadLabelT1');
+      if (lT1) lT1.innerText = 'Click to upload Baseline (Required)';
+      const lT2 = document.getElementById('uploadLabelT2');
+      if (lT2) lT2.innerText = 'Click to upload Follow-up (Required)';
+      const lPair = document.getElementById('uploadLabel');
+      if (lPair) lPair.innerText = 'Both T1 (Earlier) and T2 (Later) distinct images are required for Bi-Temporal comparison.';
+      const lOptSar = document.getElementById('uploadLabelOptSar');
+      if (lOptSar) lOptSar.innerText = 'Upload 1 Co-Registered Multi-Band Optical+SAR GeoTIFF (>=4 bands)';
 
-        // Reset pan & zoom to 100%
-        panX = 0;
-        panY = 0;
-        zoomLevel = 1.0;
-        applyTransform();
-        const ind = document.getElementById('zoomLevelIndicator');
-        if (ind) ind.innerText = '100%';
+      if (!silent) {
+        showToast('Cleared uploaded files.', false);
+      }
+    }
 
-        document.getElementById('uploadLabel').innerText = `${files.length} custom file(s) loaded: ` + Array.from(files).map(f => f.name).join(', ');
-        document.getElementById('sceneDataSource').innerText = `Custom Upload (${files[0].name})`;
+    function _previewAndResetForUpload(primaryFile, beforeFile) {
+      activeSceneIds = null;
+      loadedPairId = null;
+      activeAnalysisMode = null;
+      activeSceneMetadata.aoi_bbox = null;
+      const statusBox = document.getElementById('pairLoadStatusBox');
+      if (statusBox) statusBox.classList.add('hidden');
+      const execBtn = document.getElementById('executeBtn');
+      if (execBtn) execBtn.disabled = false;
 
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const baseImg = document.getElementById('viewerBaseImg');
-          if (baseImg) {
-            baseImg.src = e.target.result;
-            baseImg.classList.remove('hidden');
-          }
+      const clearBtn = document.getElementById('clearFilesBtn');
+      if (clearBtn) clearBtn.classList.remove('hidden');
+
+      switchToImageView('satellite');
+      panX = 0; panY = 0; zoomLevel = 1.0; applyTransform();
+      const ind = document.getElementById('zoomLevelIndicator');
+      if (ind) ind.innerText = '100%';
+
+      updateCoordinatesHUD('UPLOADED IMAGERY', 'Extracting geospatial metadata on analysis...', 'Pending GeoTIFF / EXIF verification');
+      if (mapOverlayLayer && leafletMap) leafletMap.removeLayer(mapOverlayLayer);
+      if (mapBoxesLayer) mapBoxesLayer.clearLayers();
+
+      const primaryReader = new FileReader();
+      primaryReader.onload = (e) => {
+        const baseImg = document.getElementById('viewerBaseImg');
+        if (baseImg) {
+          baseImg.src = e.target.result;
+          baseImg.classList.remove('hidden');
+        }
+      };
+      primaryReader.readAsDataURL(primaryFile);
+
+      if (beforeFile) {
+        const beforeReader = new FileReader();
+        beforeReader.onload = (e) => {
+          const splitImg = document.getElementById('viewerSplitImg');
+          if (splitImg) splitImg.src = e.target.result;
         };
-        reader.readAsDataURL(files[0]);
+        beforeReader.readAsDataURL(beforeFile);
+        const sb = document.getElementById('splitDateBefore');
+        if (sb) sb.innerText = beforeFile.name;
+        const sa = document.getElementById('splitDateAfter');
+        if (sa) sa.innerText = primaryFile.name;
+      }
 
-        if (files.length > 1) {
-          const reader2 = new FileReader();
-          reader2.onload = (e) => {
-            const splitImg = document.getElementById('viewerSplitImg');
-            if (splitImg) splitImg.src = e.target.result;
-          };
-          reader2.readAsDataURL(files[1]);
-          const sDateBefore = document.getElementById('splitDateBefore');
-          if (sDateBefore) sDateBefore.innerText = files[1].name;
-          const sDateAfter = document.getElementById('splitDateAfter');
-          if (sDateAfter) sDateAfter.innerText = files[0].name;
+      const badgeText = document.getElementById('imageSourceBadgeText');
+      if (badgeText) badgeText.innerText = `Uploaded Data: ${primaryFile.name}`;
+      resetViewerOverlays();
+    }
+
+    function handleSingleFileSelect(event, mode) {
+      const files = event.target.files;
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      event.target.value = '';
+      selectedFiles = [file];
+      t1File = null;
+      t2File = null;
+
+      const lblId = mode === 'single_sar' ? 'uploadLabelSingleSar'
+                  : mode === 'optical_sar_pair' ? 'uploadLabelOptSar'
+                  : 'uploadLabelSingleOpt';
+      const lbl = document.getElementById(lblId);
+      if (lbl) lbl.innerText = `Loaded: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      document.getElementById('sceneDataSource').innerText = `Custom Upload (${file.name})`;
+
+      const bar = document.getElementById('uploadProgressBar');
+      if (bar) {
+        bar.innerText = mode === 'optical_sar_pair'
+          ? `Ready: ${file.name} (Backend validates >=4-band Optical+SAR package)`
+          : `Ready: ${file.name}`;
+        bar.classList.remove('hidden');
+      }
+      _previewAndResetForUpload(file, null);
+    }
+
+    function handleBiTemporalFileSelect(event, slot) {
+      const files = event.target.files;
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      event.target.value = '';
+
+      if (slot === 't1') t1File = file;
+      if (slot === 't2') t2File = file;
+
+      if (t1File && t2File && t1File.name === t2File.name && t1File.size === t2File.size && t1File.lastModified === t2File.lastModified) {
+        if (slot === 't2') t2File = null;
+        else t1File = null;
+        showToast('T1 and T2 cannot be the same file. Select two different acquisition images.', true);
+      }
+
+      const lT1 = document.getElementById('uploadLabelT1');
+      if (lT1) lT1.innerText = t1File ? `T1: ${t1File.name}` : 'Click to upload Baseline (Required)';
+      const lT2 = document.getElementById('uploadLabelT2');
+      if (lT2) lT2.innerText = t2File ? `T2: ${t2File.name}` : 'Click to upload Follow-up (Required)';
+
+      selectedFiles = [];
+      if (t1File) selectedFiles.push(t1File);
+      if (t2File) selectedFiles.push(t2File);
+
+      const bar = document.getElementById('uploadProgressBar');
+      if (bar) {
+        if (t1File && t2File) {
+          bar.innerText = `Ready Bi-Temporal Pair: T1=${t1File.name} | T2=${t2File.name}`;
+        } else {
+          bar.innerText = `Upload pending: ${t1File ? 'Need T2 (Later)' : 'Need T1 (Earlier)'}`;
         }
+        bar.classList.remove('hidden');
+      }
 
-        const badgeText = document.getElementById('imageSourceBadgeText');
-        if (badgeText) {
-          badgeText.innerText = `Uploaded Data: ${files[0].name}`;
-        }
-
-        resetViewerOverlays();
+      if (selectedFiles.length > 0) {
+        document.getElementById('sceneDataSource').innerText = `Custom Upload (${selectedFiles.map(f => f.name).join(' vs ')})`;
+        _previewAndResetForUpload(t2File || t1File, t1File && t2File ? t1File : null);
       }
     }
 
@@ -2043,7 +2471,7 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         if (badgeText) badgeText.innerText = 'Reference basemap — not the image used for analysis.';
         if (toggleText) toggleText.innerText = 'Switch to Sentinel-2 Analysis Image';
       } else {
-        if (leafletMap) setMapLayer('streets');
+        if (leafletMap) setMapLayer('satellite');
         if (basemapImg) basemapImg.classList.add('hidden');
         if (baseImg) baseImg.classList.remove('hidden');
 
@@ -2270,6 +2698,11 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         return;
       }
 
+      if (activeInputMode === 'bitemporal_pair' && selectedFiles.length > 0 && (!t1File || !t2File)) {
+        showToast('Bi-Temporal mode requires both T1 (Earlier) and T2 (Later) distinct images.', true);
+        return;
+      }
+
       document.getElementById('loadingOverlay').classList.remove('hidden');
       document.getElementById('executeBtn').disabled = true;
 
@@ -2284,15 +2717,34 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         }
       }
 
-      if (selectedFiles.length > 0) {
+      const bar = document.getElementById('uploadProgressBar');
+      if (activeInputMode === 'bitemporal_pair' && t1File && t2File) {
+        formData.append('t1_file', t1File);
+        formData.append('t2_file', t2File);
+        if (bar) { bar.innerText = `Uploading T1 (${t1File.name}) + T2 (${t2File.name})...`; bar.classList.remove('hidden'); }
+      } else if (selectedFiles.length > 0) {
         for (let i = 0; i < selectedFiles.length; i++) {
           formData.append('files', selectedFiles[i]);
         }
+        if (bar) { bar.innerText = `Uploading ${selectedFiles[0].name}...`; bar.classList.remove('hidden'); }
+      } else if (loadedPairId) {
+        formData.append('loaded_pair_id', loadedPairId);
+        formData.append('analysis_mode', 'change');
       } else if (activeSceneIds) {
         formData.append('scene_ids', activeSceneIds);
         if (activeAnalysisMode) formData.append('analysis_mode', activeAnalysisMode);
       } else if (currentSessionTraceId) {
         formData.append('session_trace_id', currentSessionTraceId);
+      } else {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        document.getElementById('executeBtn').disabled = false;
+        showToast(
+          activeInputMode === 'bitemporal_pair'
+            ? 'Upload T1 and T2 images or load a preset dataset first.'
+            : 'Upload a satellite image for this mode or load a preset dataset first.',
+          true
+        );
+        return;
       }
 
       try {
@@ -2309,8 +2761,10 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
         currentResponse = await res.json();
         currentSessionTraceId = currentResponse.execution_trace.trace_id;
         renderAnalysisResults(currentResponse, query);
+        if (bar && selectedFiles.length > 0) bar.innerText = 'Upload & analysis complete.';
         showToast('Analysis completed successfully with verifiable audit trace.', false);
       } catch (error) {
+        if (bar && selectedFiles.length > 0) bar.innerText = 'Validation / Analysis Error: ' + error.message;
         showToast('Execution error: ' + error.message, true);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
@@ -2464,6 +2918,35 @@ MISSION_CONTROL_HTML = """<!DOCTYPE html>
       document.getElementById('sessionActiveBadge').classList.remove('hidden');
 
       renderMapChanges(data);
+
+      // Update Location HUD & Map centering honestly from metadata
+      const inp = data.input_summary || {};
+      let lat = null, lon = null;
+      if (Array.isArray(inp.coordinates) && inp.coordinates.length === 2) {
+        lat = Number(inp.coordinates[0]);
+        lon = Number(inp.coordinates[1]);
+      } else if (inp.coordinates && typeof inp.coordinates === 'object' && inp.coordinates.lat !== undefined && inp.coordinates.lon !== undefined) {
+        lat = Number(inp.coordinates.lat);
+        lon = Number(inp.coordinates.lon);
+      }
+      if (inp.location_available && lat !== null && lon !== null && !Number.isNaN(lat) && !Number.isNaN(lon)) {
+        const latLonStr = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
+        const bb = inp.bbox;
+        const bbStr = (Array.isArray(bb) && bb.length === 4)
+          ? `[${Number(bb[0]).toFixed(4)}, ${Number(bb[1]).toFixed(4)}] to [${Number(bb[2]).toFixed(4)}, ${Number(bb[3]).toFixed(4)}]`
+          : `${inp.crs || 'EPSG:4326'}`;
+        updateCoordinatesHUD(inp.aoi || inp.metadata_source || 'GEOREFERENCED SCENE', latLonStr, bbStr);
+        if (Array.isArray(bb) && bb.length === 4) {
+          activeSceneMetadata.aoi_bbox = bb;
+        } else {
+          activeSceneMetadata.aoi_bbox = [lon - 0.02, lat - 0.02, lon + 0.02, lat + 0.02];
+        }
+        if (leafletMap) flyToLocation(lat, lon, 13, activeSceneMetadata.aoi_bbox);
+      } else if (inp.location_available === false) {
+        activeSceneMetadata.aoi_bbox = null;
+        updateCoordinatesHUD('LOCATION METADATA UNAVAILABLE', inp.location_status || 'Location metadata unavailable', 'No embedded GeoTIFF CRS or EXIF GPS tags');
+      }
+
       loadRecentAuditTraces();
     }
 

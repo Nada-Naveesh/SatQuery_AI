@@ -170,10 +170,10 @@ class LocationService:
             self._cache[cleaned_key] = (time.time(), nominatim_res)
             return nominatim_res
 
-        # 5. Default fallback to Gudlavalleru if all lookups fail
-        fallback = self._local_registry["gudlavalleru"]
+        # 5. Default fallback to Vijayawada if all lookups fail
+        fallback = self._local_registry["vijayawada"]
         return self._format_location_result(
-            name="Gudlavalleru (Default)",
+            name="Vijayawada",
             display_name=fallback["display_name"],
             lat=fallback["lat"],
             lon=fallback["lon"],

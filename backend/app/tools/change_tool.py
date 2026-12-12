@@ -49,12 +49,12 @@ class BiTemporalChangeTool(BaseSpecialistTool):
         q = (query or "").lower().strip()
 
         # 1. Load standardized raster scenes
-        gsd_m = float(params.get("resolution_m") or 10.0)
-        crs_str = str(params.get("crs") or "EPSG:4326")
         is_georef = bool(params.get("is_georeferenced", True))
+        gsd_m = float(params.get("resolution_m") or 10.0) if is_georef else None
+        crs_str = str(params.get("crs") or ("EPSG:4326" if is_georef else "Unreferenced Pixel Coordinates"))
 
-        scene1 = load_raster_scene(img1, filename=params.get("filename1", "t1.tif"), resolution_m=gsd_m, crs=crs_str)
-        scene2 = load_raster_scene(img2, filename=params.get("filename2", "t2.tif"), resolution_m=gsd_m, crs=crs_str)
+        scene1 = load_raster_scene(img1, filename=params.get("filename1", "t1.tif"), resolution_m=gsd_m or 10.0, crs=crs_str)
+        scene2 = load_raster_scene(img2, filename=params.get("filename2", "t2.tif"), resolution_m=gsd_m or 10.0, crs=crs_str)
 
         # 2. Align spatial grid
         aligned = align_scenes(scene1, scene2)
@@ -62,7 +62,7 @@ class BiTemporalChangeTool(BaseSpecialistTool):
         # 3. Compute joint atmospheric & cloud mask
         cloud_res = compute_joint_cloud_mask(aligned.scene1, aligned.scene2)
 
-        # 4. Compute spectral indices (NDVI, NDWI, NDBI)
+        # 4. Compute spectral indices (NDVI, NDWI, NDBI) or disclose RGB heuristic fallback
         indices1 = compute_spectral_indices(aligned.scene1)
         indices2 = compute_spectral_indices(aligned.scene2)
 
@@ -75,18 +75,19 @@ class BiTemporalChangeTool(BaseSpecialistTool):
             valid_mask=cloud_res.valid_mask
         )
 
-        # 6. Compute ground-truth hectare statistics & quality-aware confidence
-        date1 = params.get("date1") or params.get("date_t1") or "2025"
-        date2 = params.get("date2") or params.get("date_t2") or "2026"
+        # 6. Compute ground-truth hectare statistics & quality-aware confidence (strictly guarded on is_georef)
+        date1 = params.get("date1") or params.get("date_t1") or "T1"
+        date2 = params.get("date2") or params.get("date_t2") or "T2"
         loc_name = params.get("location_name") or params.get("area") or "this monitored area"
 
         stats = compute_change_statistics(
             change_result,
-            resolution_m=aligned.scene2.resolution_m or gsd_m,
+            resolution_m=(aligned.scene2.resolution_m or gsd_m or 10.0) if is_georef else 0.0,
             registration_quality=aligned.registration_quality,
             overlap_percentage=aligned.overlap_percentage,
             date_labels=(date1, date2),
-            location_name=loc_name
+            location_name=loc_name,
+            is_georeferenced=is_georef
         )
 
         # 7. Render authentic multi-color evidence overlay

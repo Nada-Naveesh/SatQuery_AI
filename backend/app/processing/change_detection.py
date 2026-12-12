@@ -78,12 +78,12 @@ def detect_surface_changes(
     """
     h, w = scene2.height, scene2.width
     cfg = thresholds or {
-        "builtup_increase": 0.15,
-        "vegetation_increase": 0.16,
-        "vegetation_decrease": -0.16,
-        "water_increase": 0.16,
-        "water_decrease": -0.16,
-        "minimum_change": 0.08
+        "builtup_increase": 0.08,
+        "vegetation_increase": 0.06,
+        "vegetation_decrease": -0.05,
+        "water_increase": 0.10,
+        "water_decrease": -0.10,
+        "minimum_change": 0.045
     }
 
     # 1. Physical Index Differencing
@@ -101,38 +101,52 @@ def detect_surface_changes(
     invalid_mask = ~valid_mask
 
     # 4. Raw change candidate thresholding
-    has_spectral_change = (diff_spectral > cfg.get("minimum_change", 0.07)) & valid_mask
+    has_spectral_change = (diff_spectral > cfg.get("minimum_change", 0.045)) & valid_mask
 
-    # Water increase / flood: positive NDWI delta + post-change scene is water (NDWI > 0.0)
-    raw_water_inc = (d_ndwi > cfg.get("water_increase", 0.12)) & (indices2.ndwi > 0.0) & has_spectral_change
-    # Water decrease / drying: negative NDWI delta + pre-change scene was water (NDWI > 0.0)
-    raw_water_dec = (d_ndwi < cfg.get("water_decrease", -0.12)) & (indices1.ndwi > 0.0) & has_spectral_change & (~raw_water_inc)
+    # Water increase / flood: positive NDWI delta + water signature in T2
+    raw_water_inc = (
+        (d_ndwi > cfg.get("water_increase", 0.10)) & (indices2.ndwi > 0.0)
+        | ((diff_spectral > 0.08) & (indices2.ndwi > 0.04) & (d_ndwi > 0.04))
+    ) & has_spectral_change
+    # Water decrease / drying: negative NDWI delta + pre-change scene was water
+    raw_water_dec = (d_ndwi < cfg.get("water_decrease", -0.10)) & (indices1.ndwi > 0.0) & has_spectral_change & (~raw_water_inc)
 
-    # Spectral neutrality check: for 3-band RGB imagery, built-up materials are spectrally neutral,
-    # whereas multi-band imagery with true NIR relies directly on the physical NDBI / Red-NIR differential
+    # Spectral neutrality check: allow warm concrete/sandstone/asphalt tolerances on RGB uploads,
+    # while true multispectral imagery with NIR relies directly on physical NDBI/Red-NIR differentials
     has_nir = getattr(indices2, "has_true_nir", False)
     is_neutral_builtup = (
         has_nir or (
-            (np.abs(scene2.red.astype(np.float32) - scene2.blue.astype(np.float32)) < 0.10) &
-            (np.abs(scene2.red.astype(np.float32) - scene2.green.astype(np.float32)) < 0.10)
+            (np.abs(scene2.red.astype(np.float32) - scene2.blue.astype(np.float32)) < 0.18) &
+            (np.abs(scene2.red.astype(np.float32) - scene2.green.astype(np.float32)) < 0.18)
         )
     )
 
-    # New built-up / roads: positive built-up delta or transition from vegetation/soil to concrete/asphalt
+    # New built-up / roads: positive built-up delta or transition from vegetation/soil to impervious surfaces
     raw_builtup = (
-        ((d_builtup > cfg.get("builtup_increase", 0.10)) & is_neutral_builtup)
-        | ((diff_spectral > 0.08) & (d_ndvi < -0.04) & (indices2.brightness > 0.32) & is_neutral_builtup)
-        | ((indices2.brightness - indices1.brightness > 0.06) & (indices2.brightness > 0.33) & is_neutral_builtup)
+        ((d_builtup > cfg.get("builtup_increase", 0.08)) & is_neutral_builtup)
+        | ((diff_spectral > 0.06) & (d_ndvi < -0.02) & (indices2.brightness > 0.28) & is_neutral_builtup)
+        | ((indices2.brightness - indices1.brightness > 0.05) & (indices2.brightness > 0.28) & is_neutral_builtup & (d_ndvi <= 0.02))
     ) & has_spectral_change & (~raw_water_inc) & (~raw_water_dec)
 
     # Vegetation increase / crop growth: positive NDVI delta
-    raw_veg_inc = (d_ndvi > cfg.get("vegetation_increase", 0.08)) & has_spectral_change & (~raw_water_inc) & (~raw_builtup)
+    raw_veg_inc = (d_ndvi > cfg.get("vegetation_increase", 0.06)) & has_spectral_change & (~raw_water_inc) & (~raw_builtup)
 
     # Vegetation decrease / clearing: negative NDVI delta (and not built-up or water)
     raw_veg_dec = (
-        (d_ndvi < cfg.get("vegetation_decrease", -0.06))
-        | ((indices1.ndvi > 0.04) & (diff_spectral > 0.08) & (d_ndvi < -0.04))
+        (d_ndvi < cfg.get("vegetation_decrease", -0.05))
+        | ((indices1.ndvi > 0.02) & (diff_spectral > 0.06) & (d_ndvi < -0.03))
     ) & has_spectral_change & (~raw_water_inc) & (~raw_water_dec) & (~raw_builtup) & (~raw_veg_inc)
+
+    # Strong physical surface shift fallback so genuine structural/land alterations aren't silently dropped
+    unassigned_strong = (diff_spectral > 0.12) & valid_mask & (~raw_water_inc) & (~raw_water_dec) & (~raw_builtup) & (~raw_veg_inc) & (~raw_veg_dec)
+    if np.any(unassigned_strong):
+        raw_water_inc = raw_water_inc | (unassigned_strong & (d_ndwi > 0.03))
+        raw_water_dec = raw_water_dec | (unassigned_strong & (d_ndwi < -0.03) & (~raw_water_inc))
+        raw_veg_inc = raw_veg_inc | (unassigned_strong & (d_ndvi > 0.03) & (~raw_water_inc) & (~raw_water_dec))
+        raw_veg_dec = raw_veg_dec | (unassigned_strong & (d_ndvi < -0.02) & (~raw_water_inc) & (~raw_water_dec) & (~raw_veg_inc))
+        still_unassigned = unassigned_strong & (~raw_water_inc) & (~raw_water_dec) & (~raw_builtup) & (~raw_veg_inc) & (~raw_veg_dec)
+        raw_builtup = raw_builtup | (still_unassigned & (indices2.brightness >= indices1.brightness))
+        raw_veg_dec = raw_veg_dec | (still_unassigned & (indices2.brightness < indices1.brightness))
 
     # 5. Morphological Cleanup (Minimum Mapping Unit filtering)
     mmu = min_mapping_unit_pixels

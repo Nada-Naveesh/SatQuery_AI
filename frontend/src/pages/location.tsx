@@ -94,12 +94,12 @@ const AP_LOCATIONS_MAP: Record<string, LocationMeta> = {
     bbox: [14.62, 77.54, 14.75, 77.66],
     key: 'anantapur'
   },
-  gudlavalleru: {
-    name: 'Gudlavalleru, Krishna District, Andhra Pradesh',
-    lat: 16.02,
-    lon: 80.70,
-    bbox: [15.97, 80.65, 16.07, 80.75],
-    key: 'gudlavalleru'
+  amaravati: {
+    name: 'Amaravati Capital Region, Andhra Pradesh',
+    lat: 16.54,
+    lon: 80.51,
+    bbox: [16.48, 80.45, 16.60, 80.58],
+    key: 'amaravati'
   },
   ap_state: {
     name: 'Andhra Pradesh State Regional Mosaic (Macro View)',
@@ -288,9 +288,6 @@ export default function LocationSearchPage() {
               <span className="font-bold text-base bg-gradient-to-r from-white via-cyan-200 to-blue-400 bg-clip-text text-transparent">
                 SatQuery AI
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono">
-                PS 26167
-              </span>
             </div>
             <p className="text-[11px] text-slate-400">Location Search & Multimodal Remote Sensing Analysis</p>
           </div>
@@ -432,10 +429,10 @@ export default function LocationSearchPage() {
               </button>
               <button
                 type="button"
-                onClick={() => selectApPreset('gudlavalleru')}
+                onClick={() => selectApPreset('amaravati')}
                 className="text-[10px] bg-space-700 hover:bg-teal-900/60 text-teal-300 px-2 py-0.5 rounded-md border border-teal-700 font-mono"
               >
-                Gudlavalleru
+                Amaravati
               </button>
               <button
                 type="button"

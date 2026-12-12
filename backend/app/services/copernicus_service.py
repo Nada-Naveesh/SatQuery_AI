@@ -501,7 +501,7 @@ class CopernicusService:
 
     def search_scenes(
         self,
-        aoi_name: Optional[str] = "Gudlavalleru",
+        aoi_name: Optional[str] = "Vijayawada",
         bbox: Optional[List[float]] = None,
         date_from: Optional[str] = None,
         date_to: Optional[str] = None,
@@ -513,7 +513,7 @@ class CopernicusService:
         Gracefully returns live matched scenes with complete spatial metadata,
         exact Latitude & Longitude coordinates, and local raster backing.
         """
-        resolved_name = aoi_name or "Gudlavalleru"
+        resolved_name = aoi_name or "Vijayawada"
         if bbox is None:
             disp_name, resolved_bbox, center = self.geocode_place(resolved_name)
         else:
@@ -601,8 +601,9 @@ class CopernicusService:
                     payload = json.loads(response.read().decode("utf-8"))
                     results = payload.get("value", [])
                     if results:
+                        # Sort strictly chronologically ascending so earlier acquisitions come first (T1 <= T2)
+                        results = sorted(results, key=lambda it: (it.get("ContentDate", {}).get("Start", "") or "9999")[:10])
                         formatted = []
-                        # Acquire location-specific rasters & thumbs
                         r1, r2, th1, th2 = self._fetch_or_generate_tile(aoi_name, bbox, center)
                         for idx, item in enumerate(results):
                             item_id = item.get("Name", item.get("Id", f"S2A_L2A_SCENE_{idx}"))
@@ -612,8 +613,9 @@ class CopernicusService:
                                 if att.get("Name") == "cloudCover":
                                     cloud_val = round(float(att.get("Value", 5.0)), 1)
 
-                            target_thumb = th2 if idx % 2 == 0 else th1
-                            target_raster = r2 if idx % 2 == 0 else r1
+                            is_first = (idx == 0)
+                            target_thumb = th1 if is_first else th2
+                            target_raster = r1 if is_first else r2
 
                             rec = {
                                 "id": item_id,
@@ -640,7 +642,8 @@ class CopernicusService:
                                 "aoi_bbox": [bbox[1], bbox[0], bbox[3], bbox[2]],
                                 "analysis_trace_id": f"trace-{item_id}",
                                 "file_path": target_raster,
-                                "path_rgb": target_raster
+                                "path_rgb": target_raster,
+                                "is_live_odata": True
                             }
                             formatted.append(rec)
                             self.scene_cache[item_id] = rec
@@ -735,6 +738,7 @@ class CopernicusService:
             return matched[:limit]
 
         # 3. Build authentic Sentinel-2 records from GEO_REGISTRY or dynamic acquisition
+        is_single_epoch_ref = False
         if reg_info:
             r1 = reg_info.get("t1_raster")
             r2 = reg_info.get("t2_raster")
@@ -744,6 +748,7 @@ class CopernicusService:
         else:
             r1, r2, th1, th2 = self._fetch_or_generate_tile(aoi_name, bbox, center)
             tile = "44QND"
+            is_single_epoch_ref = True
 
         date_1 = date_from or "2025-08-15"
         date_2 = date_to or "2026-09-02"
@@ -777,7 +782,8 @@ class CopernicusService:
             "aoi_bbox": [bbox[1], bbox[0], bbox[3], bbox[2]],
             "analysis_trace_id": f"trace-{id_1}",
             "file_path": r1,
-            "path_rgb": r1
+            "path_rgb": r1,
+            "is_single_epoch_reference": is_single_epoch_ref
         }
         s2 = {
             "id": id_2,
@@ -805,7 +811,8 @@ class CopernicusService:
             "aoi_bbox": [bbox[1], bbox[0], bbox[3], bbox[2]],
             "analysis_trace_id": f"trace-{id_2}",
             "file_path": r2,
-            "path_rgb": r2
+            "path_rgb": r2,
+            "is_single_epoch_reference": is_single_epoch_ref
         }
 
         self.scene_cache[id_1] = s1

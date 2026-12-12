@@ -193,7 +193,8 @@ def test_ap_buttons_removed_from_ui():
     html = resp.text
 
     assert "Andhra Pradesh State-Wide Coverage" not in html
-    assert "Search ANY location or coordinates worldwide" in html
+    assert "copernicusPlaceInput" in html
+    assert "PS 26167" not in html
 
 
 def test_rasuwa_bhote_koshi_search_and_real_optical_imagery():

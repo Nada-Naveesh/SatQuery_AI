@@ -64,9 +64,6 @@ export default function Dashboard() {
           <span className="font-bold text-lg bg-gradient-to-r from-white via-cyan-200 to-blue-400 bg-clip-text text-transparent">
             SatQuery AI
           </span>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono">
-            PS 26167
-          </span>
         </div>
 
         <nav className="hidden md:flex items-center space-x-3 text-xs">

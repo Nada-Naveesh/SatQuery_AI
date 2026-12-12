@@ -176,7 +176,8 @@ class TextGuidedGroundingTool(BaseSpecialistTool):
 
         geojson_payload = {
             "type": "FeatureCollection",
-            "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}},
+            "coordinate_space": "pixel_coordinates",
+            "warning": "Polygons are expressed in image pixel coordinates [xmin, ymin, xmax, ymax], not geographic WGS84 lat/lon.",
             "features": geojson_features
         }
 

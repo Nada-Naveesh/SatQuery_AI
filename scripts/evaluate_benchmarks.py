@@ -132,8 +132,9 @@ def run_live_benchmark_evaluation(benchmark_suite: str = "all") -> Dict[str, Any
         mean_lat = float(np.mean(latencies))
 
         suite_results.append({
-            "task": "Remote-Sensing VQA",
-            "benchmark": "RSVQA-HR (Local Validation)",
+            "task": "Remote-Sensing VQA (Synthetic Smoke Check)",
+            "benchmark": "RSVQA-HR (Synthetic Patches - Not Real Imagery)",
+            "is_synthetic": True,
             "metric_name": "Semantic Match Accuracy",
             "target": ">= 80.0%",
             "score": round(acc_score, 1),
@@ -206,8 +207,9 @@ def run_live_benchmark_evaluation(benchmark_suite: str = "all") -> Dict[str, Any
         prec_05 = float(prec_05_hits / max(1, len(vrs_samples))) * 100.0
 
         suite_results.append({
-            "task": "Referring Expression Grounding",
-            "benchmark": "VRSBench (Local Validation)",
+            "task": "Referring Expression Grounding (Synthetic Smoke Check)",
+            "benchmark": "VRSBench (Synthetic Patches - Not Real Imagery)",
+            "is_synthetic": True,
             "metric_name": "Precision @ 0.5 IoU",
             "target": ">= 70.0%",
             "score": round(prec_05, 1),
@@ -267,8 +269,9 @@ def run_live_benchmark_evaluation(benchmark_suite: str = "all") -> Dict[str, Any
         })
 
         suite_results.append({
-            "task": "Bi-Temporal Change Detection",
-            "benchmark": "LEVIR-CD (Local Validation)",
+            "task": "Bi-Temporal Change Detection (Synthetic Smoke Check)",
+            "benchmark": "LEVIR-CD (Synthetic Patches - Not Real Imagery)",
+            "is_synthetic": True,
             "metric_name": "Pixel-Wise F1-Score",
             "target": ">= 80.0%",
             "score": round(f1_pct, 1),
@@ -343,8 +346,9 @@ def run_live_benchmark_evaluation(benchmark_suite: str = "all") -> Dict[str, Any
 
         mean_ben_f1 = float(np.mean(f1_list)) * 100.0 if f1_list else 0.0
         suite_results.append({
-            "task": "Multimodal Domain Adaptation",
-            "benchmark": "BigEarthNet (Local Test Split)",
+            "task": "Multimodal Domain Adaptation (Synthetic Adaptation Split)",
+            "benchmark": "BigEarthNet Schema (Synthetic Smoke Patches - Not Real Imagery)",
+            "is_synthetic": True,
             "metric_name": "Multi-Label Macro F1",
             "target": ">= 75.0%",
             "score": round(mean_ben_f1, 1),
@@ -356,7 +360,7 @@ def run_live_benchmark_evaluation(benchmark_suite: str = "all") -> Dict[str, Any
 
     evaluation_record = {
         "status": "completed",
-        "evaluation_scope": "local_validation_split (computes dynamic IoU, Pixel-F1, and Macro-F1; external 464K-pair full BigEarthNet dataset not bundled)",
+        "evaluation_scope": "SYNTHETIC_SMOKE_TEST_ONLY (Do NOT interpret as real-world satellite accuracy; for real Sentinel-2/Sentinel-1 validation see scripts/validate_evidence_pipeline.py)",
         "competition": "Smart India Hackathon 2026",
         "ps_id": "SIH 26167",
         "organization": "ISRO / Space Applications Centre (SAC), Ahmedabad",

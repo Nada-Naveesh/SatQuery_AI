@@ -40,15 +40,18 @@ def compute_change_statistics(
     registration_quality: str = "good",
     overlap_percentage: float = 100.0,
     date_labels: Optional[Tuple[str, str]] = None,
-    location_name: str = "this monitored area"
+    location_name: str = "this monitored area",
+    is_georeferenced: bool = True
 ) -> ChangeStatistics:
     """
-    Computes genuine hectare metrics from the classified raster mask.
-    At 10m GSD, 1 pixel = 100 sq meters = 0.01 hectares.
+    Computes genuine hectare metrics from the classified raster mask when georeferenced.
+    When is_georeferenced is False (or resolution_m <= 0), sets hectare metrics to 0.0 / pixel-only
+    so uncalibrated images never report fabricated hectares.
     """
     mask = change_result.classified_mask
     total_pixels = mask.size
-    ha_per_pixel = (resolution_m * resolution_m) / 10000.0
+    has_scale = bool(is_georeferenced and resolution_m and resolution_m > 0)
+    ha_per_pixel = (resolution_m * resolution_m) / 10000.0 if has_scale else 0.0
 
     # Class pixel counts
     builtup_count = int(np.sum(mask == CLASS_NEW_BUILTUP))

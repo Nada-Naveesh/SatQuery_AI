@@ -29,6 +29,12 @@ class InputSummary(BaseModel):
     area: Optional[str] = None
     acquisition_date: Optional[str] = None
     data_source: Optional[str] = None
+    is_georeferenced: bool = False
+    location_available: bool = False
+    location_status: str = "Location metadata unavailable"
+    coordinates: Optional[Dict[str, float]] = None
+    bbox: Optional[List[float]] = None
+    metadata_source: Optional[str] = None
 
 class VisualEvidence(BaseModel):
     evidence_type: str  # 'bounding_boxes', 'segmentation_mask', 'change_heatmap', 'fused_overlay'

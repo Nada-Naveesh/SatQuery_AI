@@ -47,8 +47,8 @@ class NumberedCanvas(canvas.Canvas):
         self.setFillColor(colors.HexColor("#4B5563"))
 
         # Header line
-        self.drawString(54, 750, "SatQuery AI — Remote Sensing Intelligence Report | SIH 2026 PS 26167")
-        self.drawRightString(558, 750, "ISRO / Department of Space | Team Code Cosmos")
+        self.drawString(54, 750, "SatQuery AI — Remote Sensing Intelligence Report")
+        self.drawRightString(558, 750, "ISRO / Earth Observation Platform")
         self.setStrokeColor(colors.HexColor("#CBD5E1"))
         self.setLineWidth(0.5)
         self.line(54, 742, 558, 742)
@@ -151,18 +151,22 @@ def generate_mission_pdf_report(
 
     # Title Block
     story.append(Paragraph("SatQuery AI — Remote Sensing Intelligence Report", title_style))
-    story.append(Paragraph("Operational Geospatial Brief | SIH 2026 PS 26167 | ISRO / Department of Space | Team Code Cosmos", subtitle_style))
+    story.append(Paragraph("Operational Geospatial Brief | Multi-Modal Satellite Intelligence &amp; Audit Dossier", subtitle_style))
     story.append(Spacer(1, 8))
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#0284C7"), spaceAfter=10))
 
     # Overview Table in Simple English
-    confidence = analysis_result.get("confidence_score", 0.92)
+    confidence = analysis_result.get("confidence_score", 0.0)
     conf_pct = f"{confidence * 100:.0f}%"
+    conf_tier = (
+        "High Evidence Strength" if confidence >= 0.80
+        else ("Moderate Evidence Strength" if confidence >= 0.60 else "Low / Cautionary Evidence Strength")
+    )
     task_plain = simplify_task_name(detected_task)
     date_str = input_summary.get("acquisition_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     area_str = input_summary.get("area") or "Target Area of Interest"
     sensor_name = input_summary.get("sensor") or "Sentinel-2"
-    trace_id = execution_trace.get("trace_id", "trace-sih-26167-live")
+    trace_id = execution_trace.get("trace_id", "trace-live")
 
     safe_query = escape(str(query or ""))
     safe_area = escape(str(area_str or ""))
@@ -173,9 +177,9 @@ def generate_mission_pdf_report(
     meta_data = [
         [Paragraph("<b>Your Question:</b>", body_style), Paragraph(f"<i>\"{safe_query}\"</i>", bold_body)],
         [Paragraph("<b>Task Detected:</b>", body_style), Paragraph(escape(task_plain), body_style)],
-        [Paragraph("<b>Confidence in Answer:</b>", body_style), Paragraph(f"<font color='#059669'><b>{conf_pct}</b> (High Confidence)</font>", bold_body)],
+        [Paragraph("<b>Evidence Strength Index:</b>", body_style), Paragraph(f"<font color='#059669'><b>{conf_pct}</b> ({escape(conf_tier)})</font>", bold_body)],
         [Paragraph("<b>Location / Area:</b>", body_style), Paragraph(f"<b>{safe_area}</b>", body_style)],
-        [Paragraph("<b>Images Used:</b>", body_style), Paragraph(f"{safe_sensor} satellite images (free open data from Copernicus / USGS)", body_style)],
+        [Paragraph("<b>Images Used:</b>", body_style), Paragraph(f"{safe_sensor}", body_style)],
         [Paragraph("<b>Acquisition Date(s):</b>", body_style), Paragraph(safe_date, body_style)],
         [Paragraph("<b>Audit ID:</b>", body_style), Paragraph(f"<code>{safe_trace}</code> (for internal tracking)", body_style)],
     ]
@@ -193,23 +197,23 @@ def generate_mission_pdf_report(
 
     # Section 1: Main Findings (Simple English)
     story.append(Paragraph("1. Main Findings", section_head))
-    answer_text = escape(str(analysis_result.get("text_answer", "The satellite image analysis was completed successfully.")))
+    answer_text = escape(str(analysis_result.get("text_answer", "The satellite image analysis was completed.")))
     story.append(Paragraph(answer_text, body_style))
     story.append(Spacer(1, 6))
 
-    # Plain English Bullets
+    # Plain English Bullets from actual analysis only (zero hardcoded fallback numbers)
     bullets = analysis_result.get("summary_bullet_points") or []
     if not bullets:
         metric_sum = analysis_result.get("visual_evidence", {}).get("metric_summary", {}) if analysis_result.get("visual_evidence") else {}
-        chg_ha = metric_sum.get("total_change_hectares") or metric_sum.get("area_hectares", 14.8)
-        built_ha = metric_sum.get("builtup_expansion_hectares") or (chg_ha * 0.6)
-        pct = metric_sum.get("coverage_pct", 5.8)
-        bullets = [
-            f"Between the two acquisition dates, some land in this area changed.",
-            f"Built-up area (buildings, roads) increased by about {built_ha:.1f} hectares.",
-            f"Total changed land area is about {chg_ha:.1f} hectares (about {pct:.1f}% of the monitored area).",
-            f"Colored areas on the map show exactly where changes occurred."
-        ]
+        px_cnt = metric_sum.get("pixel_count")
+        chg_ha = metric_sum.get("total_changed_ha") or metric_sum.get("changed_hectares") or metric_sum.get("area_hectares")
+        pct = metric_sum.get("changed_pct") or metric_sum.get("coverage_pct")
+        if chg_ha is not None:
+            bullets.append(f"Measured changed area: {float(chg_ha):.2f} ha ({float(pct or 0.0):.2f}% of valid pixels).")
+        elif px_cnt is not None:
+            bullets.append(f"Detected changed pixels: {int(px_cnt):,} px (physical hectare conversion unavailable without georeferencing).")
+        else:
+            bullets.append("No quantitative area metric summary was recorded for this execution trace.")
 
     for b in bullets:
         story.append(Paragraph(f"• {escape(str(b))}", body_style))
@@ -361,5 +365,193 @@ def generate_mission_pdf_report(
     story.append(t_trace)
 
     # Build Document
+    doc.build(story, canvasmaker=NumberedCanvas)
+    return str(output_path)
+
+
+def generate_evidence_investigation_pdf(
+    output_path: Path,
+    pkg: Dict[str, Any],
+    t1_bytes: Optional[bytes] = None,
+    t2_bytes: Optional[bytes] = None,
+    overlay_bytes: Optional[bytes] = None,
+) -> str:
+    """
+    Generates a comprehensive Scientific Investigation & Evidence-First Dossier PDF
+    directly from the verified InvestigationPackage dictionary.
+    """
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    doc = SimpleDocTemplate(
+        str(output_path),
+        pagesize=letter,
+        leftMargin=48,
+        rightMargin=48,
+        topMargin=58,
+        bottomMargin=52,
+    )
+    styles = getSampleStyleSheet()
+    title_st = ParagraphStyle("EvTitle", parent=styles["Heading1"], fontName="Helvetica-Bold", fontSize=16, leading=20, textColor=colors.HexColor("#0F2942"))
+    sub_st = ParagraphStyle("EvSub", parent=styles["Normal"], fontName="Helvetica", fontSize=9, leading=12, textColor=colors.HexColor("#475569"))
+    sec_st = ParagraphStyle("EvSec", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, leading=15, textColor=colors.HexColor("#0F2942"), spaceBefore=9, spaceAfter=4)
+    body = ParagraphStyle("EvBody", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, leading=12, textColor=colors.HexColor("#1E293B"))
+    th_st = ParagraphStyle("EvTH", parent=body, fontName="Helvetica-Bold", fontSize=8, textColor=colors.white)
+
+    story = []
+    trace_id = escape(str(pkg.get("trace_id", "")))
+    verif = pkg.get("verification", {})
+    meas = pkg.get("measurement", {})
+    unc = pkg.get("uncertainty", {})
+    qg = pkg.get("quality_gate", {})
+    ledger = pkg.get("claim_ledger", {})
+
+    story.append(Paragraph("SatQuery AI — Scientific Evidence Investigation Dossier", title_st))
+    story.append(Paragraph(f"Evidence-First Satellite Verification Report | Trace: <code>{trace_id}</code>", sub_st))
+    story.append(Spacer(1, 6))
+    story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#0284C7"), spaceAfter=8))
+
+    # 1. Investigation Summary & Claim Verdict
+    story.append(Paragraph("1. Investigation Summary & Verification Verdict", sec_st))
+    sum_rows = [
+        [Paragraph("<b>Query</b>", body), Paragraph(escape(str(pkg.get("query", ""))), body)],
+        [Paragraph("<b>Primary Claim</b>", body), Paragraph(escape(str(ledger.get("claim_statement", ""))), body)],
+        [Paragraph("<b>Rule-Based Verdict</b>", body), Paragraph(f"<b>{escape(str(verif.get('verdict', '')))}</b>", body)],
+        [Paragraph("<b>Data Suitability Gate</b>", body), Paragraph(escape(str(qg.get("suitability", ""))), body)],
+        [Paragraph("<b>SAR Corroboration</b>", body), Paragraph(escape(str(verif.get("sar_corroboration_summary", ""))), body)],
+        [Paragraph("<b>Evidence Strength Index</b>", body), Paragraph(f"<b>{unc.get('evidence_strength_score', 0)}/100</b> ({escape(str(unc.get('evidence_tier', '')))}) — <i>Not a calibrated probability</i>", body)],
+        [Paragraph("<b>Ledger SHA-256</b>", body), Paragraph(f"<code>{escape(str(ledger.get('sha256_evidence_hash', '')))}</code>", body)],
+    ]
+    t_sum = Table(sum_rows, colWidths=[130, 386])
+    t_sum.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(t_sum)
+
+    # 2. Satellite Data Provenance
+    story.append(Paragraph("2. Satellite Data Provenance", sec_st))
+    prov_rows = [[
+        Paragraph("<b>Role</b>", th_st),
+        Paragraph("<b>Mission / Sensor</b>", th_st),
+        Paragraph("<b>Date</b>", th_st),
+        Paragraph("<b>CRS / GSD</b>", th_st),
+        Paragraph("<b>Bands & SHA-256</b>", th_st),
+    ]]
+    for p in pkg.get("provenance", []):
+        gsd_txt = f"{p.get('spatial_resolution_m')}m" if p.get("spatial_resolution_m") else "N/A"
+        prov_rows.append([
+            Paragraph(escape(str(p.get("role", ""))), body),
+            Paragraph(escape(f"{p.get('mission') or 'Unknown'} / {p.get('sensor') or 'Unknown'}"), body),
+            Paragraph(escape(str(p.get("acquisition_datetime") or "Not provided")), body),
+            Paragraph(escape(f"{p.get('crs') or 'None'} ({gsd_txt})"), body),
+            Paragraph(escape(f"{', '.join(p.get('bands', []))} | {str(p.get('sha256_checksum', ''))[:14]}..."), body),
+        ])
+    t_prov = Table(prov_rows, colWidths=[72, 130, 68, 86, 160])
+    t_prov.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F2942")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(t_prov)
+
+    # 3. Visual Evidence
+    def _rl_img(b: Optional[bytes], mw=158, mh=115):
+        if not b:
+            return Paragraph("<i>Not available</i>", body)
+        try:
+            pil = Image.open(io.BytesIO(b)).convert("RGB")
+            buf = io.BytesIO()
+            pil.save(buf, format="JPEG", quality=90)
+            buf.seek(0)
+            return RLImage(buf, width=mw, height=mh)
+        except Exception:
+            return Paragraph("<i>Preview error</i>", body)
+
+    story.append(Paragraph("3. Visual Evidence (Baseline T1, Follow-up T2, Change Overlay)", sec_st))
+    t_vis = Table(
+        [
+            [_rl_img(t1_bytes), _rl_img(t2_bytes), _rl_img(overlay_bytes)],
+            [Paragraph("<b>T1 Baseline</b>", body), Paragraph("<b>T2 Follow-up</b>", body), Paragraph("<b>Detected Change Overlay</b>", body)],
+        ],
+        colWidths=[172, 172, 172],
+    )
+    t_vis.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+    story.append(t_vis)
+
+    # 4. Mathematical Measurement Verification
+    story.append(Paragraph("4. Spatial Measurement & Area Calculation", sec_st))
+    story.append(Paragraph(f"<b>Method:</b> {escape(str(meas.get('calculation_method', '')))}", body))
+    story.append(Paragraph(f"<b>Formula:</b> <code>{escape(str(meas.get('formula_expression', '')))}</code>", body))
+    for assump in meas.get("assumptions", []):
+        story.append(Paragraph(f"• {escape(str(assump))}", body))
+
+    # 5. 7-Check Change Verification
+    story.append(Paragraph("5. Evidence Verification Checks & Alternative Explanations", sec_st))
+    chk_rows = [[
+        Paragraph("<b>ID</b>", th_st),
+        Paragraph("<b>Check</b>", th_st),
+        Paragraph("<b>Status</b>", th_st),
+        Paragraph("<b>Measured Observation</b>", th_st),
+    ]]
+    for c in verif.get("checks", []):
+        chk_rows.append([
+            Paragraph(escape(str(c.get("check_id", ""))), body),
+            Paragraph(escape(str(c.get("name", ""))), body),
+            Paragraph(f"<b>{escape(str(c.get('status', '')))}</b>", body),
+            Paragraph(escape(str(c.get("measured_value", ""))), body),
+        ])
+    t_chk = Table(chk_rows, colWidths=[32, 165, 85, 234])
+    t_chk.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F2942")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(t_chk)
+    alts = verif.get("alternative_explanations", [])
+    if alts:
+        story.append(Spacer(1, 4))
+        story.append(Paragraph("<b>Possible Sources of Error / Alternative Explanations:</b> " + escape("; ".join(alts)), body))
+
+    # 6. Uncertainty Breakdown & Reproducibility Trace
+    story.append(Paragraph("6. Uncertainty / Evidence-Strength Decomposition", sec_st))
+    story.append(Paragraph(escape(str(unc.get("calibration_disclosure", ""))), sub_st))
+    unc_rows = [[Paragraph("<b>Factor</b>", th_st), Paragraph("<b>Score</b>", th_st), Paragraph("<b>Observation</b>", th_st)]]
+    for f in unc.get("factors", []):
+        unc_rows.append([
+            Paragraph(escape(str(f.get("factor_name", ""))), body),
+            Paragraph(f"{f.get('score_contribution', 0)} / {f.get('max_possible', 0)}", body),
+            Paragraph(escape(str(f.get("raw_observation", ""))), body),
+        ])
+    t_unc = Table(unc_rows, colWidths=[185, 65, 266])
+    t_unc.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F2942")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(t_unc)
+
+    story.append(Paragraph("7. Execution Trace & Reproducibility", sec_st))
+    step_rows = [[Paragraph("<b>#</b>", th_st), Paragraph("<b>Stage</b>", th_st), Paragraph("<b>Status</b>", th_st), Paragraph("<b>Time</b>", th_st), Paragraph("<b>Output</b>", th_st)]]
+    for s in pkg.get("execution_steps", []):
+        step_rows.append([
+            Paragraph(str(s.get("step_order", "")), body),
+            Paragraph(escape(str(s.get("step_name", ""))), body),
+            Paragraph(escape(str(s.get("status", ""))), body),
+            Paragraph(f"{s.get('duration_ms', 0)} ms", body),
+            Paragraph(escape(str(s.get("outputs_summary", ""))), body),
+        ])
+    t_stp = Table(step_rows, colWidths=[22, 138, 68, 52, 236])
+    t_stp.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F2942")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    story.append(t_stp)
+
     doc.build(story, canvasmaker=NumberedCanvas)
     return str(output_path)

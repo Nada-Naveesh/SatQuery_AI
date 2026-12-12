@@ -26,6 +26,7 @@ class CopernicusAuth:
         
         self._access_token: Optional[str] = None
         self._token_expires_at: float = 0.0
+        self.last_error: Optional[str] = None
 
     @property
     def has_credentials(self) -> bool:
@@ -35,13 +36,24 @@ class CopernicusAuth:
             or (self.username and self.password)
         )
 
-    def get_token(self) -> Optional[str]:
-        """Retrieves a valid access token, refreshing if expired."""
+    def invalidate(self) -> None:
+        """Clears cached OAuth token so the next get_token() call forces a fresh token."""
+        self._access_token = None
+        self._token_expires_at = 0.0
+
+    def get_token(self, force_refresh: bool = False) -> Optional[str]:
+        """Retrieves a valid access token, refreshing if expired or force_refresh=True."""
+        # Re-read env dynamically in case .env / runtime vars were updated
+        self.client_id = os.environ.get("COPERNICUS_CLIENT_ID", self.client_id).strip()
+        self.client_secret = os.environ.get("COPERNICUS_CLIENT_SECRET", self.client_secret).strip()
+        self.username = os.environ.get("COPERNICUS_USERNAME", self.username).strip()
+        self.password = os.environ.get("COPERNICUS_PASSWORD", self.password).strip()
+
         if not self.has_credentials:
+            self.last_error = "CDSE OAuth credentials are not configured in environment (.env)."
             return None
 
-        # Return cached token if valid for at least another 60 seconds
-        if self._access_token and time.time() < (self._token_expires_at - 60):
+        if not force_refresh and self._access_token and time.time() < (self._token_expires_at - 60):
             return self._access_token
 
         return self._fetch_new_token()
@@ -64,6 +76,7 @@ class CopernicusAuth:
                 "grant_type": "client_credentials",
             }
         else:
+            self.last_error = "Missing COPERNICUS_CLIENT_ID/SECRET or COPERNICUS_USERNAME/PASSWORD."
             return None
 
         try:
@@ -73,18 +86,20 @@ class CopernicusAuth:
                 data=encoded_data,
                 headers={
                     "Content-Type": "application/x-www-form-urlencoded",
-                    "User-Agent": "SatQueryAI-SIH2026/2.0"
+                    "User-Agent": "SatQueryAI/2.0"
                 }
             )
-            with urllib.request.urlopen(req, timeout=8.0) as resp:
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
                 if resp.status == 200:
                     payload = json.loads(resp.read().decode("utf-8"))
                     self._access_token = payload.get("access_token")
                     expires_in = payload.get("expires_in", 600)
                     self._token_expires_at = time.time() + float(expires_in)
+                    self.last_error = None
                     logger.info("Successfully obtained new Copernicus CDSE access token.")
                     return self._access_token
         except Exception as e:
+            self.last_error = f"CDSE OAuth token request failed: {e}"
             logger.warning(f"Failed to authenticate with Copernicus CDSE Keycloak: {e}")
 
         return None

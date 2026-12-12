@@ -12,7 +12,7 @@ def test_health_endpoint():
     assert res.status_code == 200
     data = res.json()
     assert data["status"] == "online"
-    assert data["ps_id"] == "26167"
+    assert "ps_id" not in data
     assert len(data["registered_tools"]) >= 4
 
 def test_scenarios_endpoint():
@@ -53,7 +53,7 @@ def test_analyze_scenario_1():
     assert data["detected_task"] in ["visual_question_answering", "region_grounding"]
     assert data["result"]["confidence_score"] > 0.85
     assert data["result"]["visual_evidence"] is not None
-    assert "trace-sih-26167-" in data["execution_trace"]["trace_id"]
+    assert "trace-satquery-" in data["execution_trace"]["trace_id"]
 
 def test_analyze_scenario_2_temporal():
     payload = {
